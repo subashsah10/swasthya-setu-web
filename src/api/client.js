@@ -1,0 +1,90 @@
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL?.trim()
+  || (import.meta.env.DEV ? 'http://localhost:8080' : '')
+).replace(/\/+$/, '')
+const AUTH_STORAGE_KEY = 'swasthya-setu-auth'
+
+export class ApiError extends Error {
+  constructor(message, status, body) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.body = body
+  }
+}
+
+export function readStoredAuth() {
+  try {
+    const stored = localStorage.getItem(AUTH_STORAGE_KEY)
+    return stored ? JSON.parse(stored) : null
+  } catch (error) {
+    console.error('Unable to restore the saved session.', error)
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+    return null
+  }
+}
+
+export function storeAuth(auth) {
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(auth))
+}
+
+export function clearStoredAuth() {
+  localStorage.removeItem(AUTH_STORAGE_KEY)
+}
+
+export async function apiRequest(path, { token, ...options } = {}) {
+  if (!API_BASE_URL) {
+    throw new Error('VITE_API_BASE_URL must be configured before making API requests.')
+  }
+
+  const headers = new Headers(options.headers || {})
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
+  }
+  const authToken = token || (path === '/api/auth/login' ? null : readStoredAuth()?.token)
+  if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
+
+  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
+  const contentType = response.headers.get('content-type') || ''
+  const body = contentType.includes('application/json')
+    ? await response.json()
+    : await response.text()
+
+  if (!response.ok) {
+    const message = (typeof body === 'object' && body && (body.message || body.error || body.detail))
+      || (typeof body === 'string' && body)
+      || `Request failed (${response.status})`
+    throw new ApiError(message, response.status, body)
+  }
+  return body
+}
+
+export function unwrapCollection(payload) {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.value)) return payload.value
+  if (Array.isArray(payload?.content)) return payload.content
+  return []
+}
+
+export function queryString(parameters) {
+  const search = new URLSearchParams()
+  Object.entries(parameters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      search.set(key, String(value))
+    }
+  })
+  const query = search.toString()
+  return query ? `?${query}` : ''
+}
+
+export async function getResources(options = {}) {
+  return unwrapCollection(await apiRequest('/api/resources', options))
+}
+
+export async function getLocalities(options = {}) {
+  return unwrapCollection(await apiRequest('/api/analytics/localities', options))
+}
+
+export async function getSummary(options = {}) {
+  return apiRequest('/api/analytics/summary', options)
+}

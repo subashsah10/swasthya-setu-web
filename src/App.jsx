@@ -1,0 +1,32 @@
+import { lazy, Suspense } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout.jsx'
+
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
+const CampsPage = lazy(() => import('./pages/CampsPage.jsx'))
+const ComparePage = lazy(() => import('./pages/ComparePage.jsx'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
+const HomePage = lazy(() => import('./pages/HomePage.jsx'))
+const MapPage = lazy(() => import('./pages/MapPage.jsx'))
+const ResourcesPage = lazy(() => import('./pages/ResourcesPage.jsx'))
+const SurveyPage = lazy(() => import('./pages/SurveyPage.jsx'))
+
+export default function App() {
+  return (
+    <Suspense fallback={<div className="page-shell page-section"><div className="loading-panel" role="status">Loading page…</div></div>}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route path="map" element={<MapPage />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="compare" element={<ComparePage />} />
+          <Route path="resources" element={<ResourcesPage />} />
+          <Route path="camps" element={<CampsPage />} />
+          <Route path="survey" element={<SurveyPage />} />
+          <Route path="admin" element={<AdminPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  )
+}
