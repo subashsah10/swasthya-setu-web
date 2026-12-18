@@ -32,7 +32,7 @@ export function clearStoredAuth() {
   localStorage.removeItem(AUTH_STORAGE_KEY)
 }
 
-export async function apiRequest(path, { token, ...options } = {}) {
+export async function apiRequest(path, { token, skipAuth = false, ...options } = {}) {
   if (!API_BASE_URL) {
     throw new Error('VITE_API_BASE_URL must be configured before making API requests.')
   }
@@ -41,7 +41,7 @@ export async function apiRequest(path, { token, ...options } = {}) {
   if (options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json')
   }
-  const authToken = token || (path === '/api/auth/login' ? null : readStoredAuth()?.token)
+  const authToken = skipAuth ? null : (token || (path === '/api/auth/login' ? null : readStoredAuth()?.token))
   if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
@@ -83,6 +83,30 @@ export async function getResources(options = {}) {
 
 export async function getLocalities(options = {}) {
   return unwrapCollection(await apiRequest('/api/analytics/localities', options))
+}
+
+export async function getSurveyLocalities(options = {}) {
+  return unwrapCollection(await apiRequest('/api/v2/analytics/localities?includeDemo=true', {
+    ...options,
+    skipAuth: true,
+  }))
+}
+
+export async function submitSurveyV2(payload, options = {}) {
+  return apiRequest('/api/v2/surveys', {
+    ...options,
+    skipAuth: true,
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function submitLegacySurvey(payload, options = {}) {
+  return apiRequest('/api/surveys', {
+    ...options,
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
 }
 
 export async function getSummary(options = {}) {
