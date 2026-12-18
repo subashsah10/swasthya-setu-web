@@ -1,113 +1,356 @@
-import { useEffect, useState } from 'react'
-import { ArrowRight, CheckCircle2, EyeOff, ShieldCheck } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { apiRequest, getLocalities } from '../api/client.js'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, CheckCircle2, EyeOff, ShieldCheck } from 'lucide-react'
+import { getSurveyLocalities, submitSurveyV2 } from '../api/client.js'
+import { branchingRules, surveyDone, surveyIntro, surveyQuestions } from '../survey/surveyConfig.js'
 
-const concernOptions = [
-  'Facility unavailable nearby',
-  'Expensive services',
-  'Transportation difficulties',
-  'Physical accessibility difficulties',
-  'Long waiting times',
-  'Lack of awareness',
-  'Shortage of resources',
-  'Other',
-]
-const supportOptions = [
-  'Hospital/Health Centre',
-  'Primary Health Centre',
-  'Affordable Pharmacy',
-  'Mobile Health Camp',
-  'Health Awareness Program',
-  "Women's Healthcare Services",
-  'Elderly/Disability Support',
-  'Nutrition Support',
-  'Other',
-]
-const factors = [
-  ['accessibilityDifficulty', 'Accessibility Difficulty'],
-  ['affordabilityDifficulty', 'Affordability Difficulty'],
-  ['transportationDifficulty', 'Transportation Difficulty'],
-  ['awarenessRequirement', 'Awareness Requirement'],
-]
+function createSubmissionId() {
+  const cryptoApi = globalThis.crypto
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID()
 
-const initialForm = {
-  locality: '',
-  concern: '',
-  supportNeeded: '',
-  severity: '',
-  accessibilityDifficulty: '',
-  affordabilityDifficulty: '',
-  transportationDifficulty: '',
-  awarenessRequirement: '',
-  feedback: '',
+  if (!cryptoApi?.getRandomValues) {
+    throw new Error('Secure browser randomness is required to submit this survey.')
+  }
+
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+function createInitialAnswers() {
+  return {
+    clientSubmissionId: createSubmissionId(),
+    locality: '',
+    neededCare: null,
+    careOutcome: '',
+    barriers: [],
+    travelTimeBand: '',
+    nearbyFacilities: [],
+    supportPreference: '',
+    knowsFreeServices: '',
+    feedback: '',
+    website: '',
+  }
+}
+
+function questionIsVisible(question, answers) {
+  const rule = branchingRules[question.id]
+  if (!rule) return true
+
+  return Object.entries(rule).every(([answerKey, expected]) => (
+    Array.isArray(expected)
+      ? expected.includes(answers[answerKey])
+      : answers[answerKey] === expected
+  ))
+}
+
+function buildSubmissionPayload(answers) {
+  const payload = {
+    clientSubmissionId: answers.clientSubmissionId,
+    locality: answers.locality,
+    neededCare: answers.neededCare,
+    website: answers.website,
+  }
+
+  if (answers.neededCare) {
+    payload.careOutcome = answers.careOutcome
+    if (answers.careOutcome !== 'ON_TIME' && answers.barriers.length) {
+      payload.barriers = answers.barriers
+    }
+  }
+
+  const optionalFields = [
+    'travelTimeBand',
+    'supportPreference',
+    'knowsFreeServices',
+  ]
+  optionalFields.forEach((field) => {
+    if (answers[field] !== '') payload[field] = answers[field]
+  })
+
+  if (answers.nearbyFacilities.length) payload.nearbyFacilities = answers.nearbyFacilities
+  if (answers.feedback.trim()) payload.feedback = answers.feedback
+  return payload
+}
+
+function getSubmissionError(error) {
+  if (error.status === 400) return 'Please review your answers and try again.'
+  if (error.status === 429) return 'Please try again in a minute.'
+  return 'Unable to submit your response. Please check your connection and try again.'
 }
 
 export default function SurveyPage() {
   const [localities, setLocalities] = useState([])
   const [localityError, setLocalityError] = useState('')
-  const [customLocality, setCustomLocality] = useState(false)
-  const [form, setForm] = useState(initialForm)
+  const [isLoadingLocalities, setIsLoadingLocalities] = useState(true)
+  const [answers, setAnswers] = useState(createInitialAnswers)
+  const [started, setStarted] = useState(false)
+  const [stepIndex, setStepIndex] = useState(0)
   const [fieldError, setFieldError] = useState('')
   const [submissionError, setSubmissionError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isWakingServer, setIsWakingServer] = useState(false)
   const [submissionRef, setSubmissionRef] = useState('')
   const [submissionComplete, setSubmissionComplete] = useState(false)
 
+  const visibleQuestions = useMemo(
+    () => surveyQuestions.filter((question) => questionIsVisible(question, answers)),
+    [answers],
+  )
+  const currentQuestion = visibleQuestions[stepIndex]
+  const isLastQuestion = stepIndex === visibleQuestions.length - 1
+
+  async function loadLocalities(signal) {
+    try {
+      const results = await getSurveyLocalities({ signal })
+      setLocalities(results)
+      if (results.length === 0) setLocalityError('No localities are available right now. Please try again later.')
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        setLocalityError('Localities could not be loaded. Check your connection and try again.')
+      }
+    } finally {
+      if (!signal?.aborted) setIsLoadingLocalities(false)
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController()
-    getLocalities({ signal: controller.signal }).then(setLocalities).catch((error) => {
-      if (error.name !== 'AbortError') setLocalityError('Existing localities could not be loaded. You can still enter a locality.')
-    })
+    getSurveyLocalities({ signal: controller.signal })
+      .then((results) => {
+        setLocalities(results)
+        if (results.length === 0) setLocalityError('No localities are available right now. Please try again later.')
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          setLocalityError('Localities could not be loaded. Check your connection and try again.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingLocalities(false)
+      })
     return () => controller.abort()
   }, [])
 
-  function updateField(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault()
+  function updateAnswer(name, value) {
+    setAnswers((current) => ({ ...current, [name]: value }))
     setFieldError('')
     setSubmissionError('')
-    const missing = Object.entries(form).find(([key, value]) => key !== 'feedback' && !value.trim())
-    if (missing) {
-      setFieldError('Please complete each required field before submitting.')
-      document.getElementsByName(missing[0])[0]?.focus()
-      return
+  }
+
+  function updateMultiSelect(question, value, checked) {
+    const selected = answers[question.id]
+    if (
+      checked
+      && question.maxSelections
+      && selected.length >= question.maxSelections
+      && !selected.includes(value)
+    ) return
+
+    let updated
+
+    if (question.exclusiveOptions?.includes(value)) {
+      updated = checked ? [value] : selected.filter((item) => item !== value)
+    } else if (checked) {
+      updated = [
+        ...selected.filter((item) => !question.exclusiveOptions?.includes(item)),
+        value,
+      ]
+    } else {
+      updated = selected.filter((item) => item !== value)
     }
 
+    updateAnswer(question.id, updated)
+  }
+
+  function validateCurrentQuestion() {
+    if (!currentQuestion.required) return true
+
+    const value = answers[currentQuestion.id]
+    const valid = currentQuestion.type === 'multiselect'
+      ? value.length > 0
+      : currentQuestion.id === 'locality'
+        ? localities.some((locality) => locality.name === value)
+        : value !== '' && value !== null
+
+    if (!valid) {
+      setFieldError(currentQuestion.id === 'locality'
+        ? 'Please select a locality from the list.'
+        : 'Please answer this question to continue.')
+      document.querySelector(`[name="${currentQuestion.id}"]`)?.focus()
+      return false
+    }
+
+    setFieldError('')
+    return true
+  }
+
+  function goNext() {
+    if (!validateCurrentQuestion()) return
+    setFieldError('')
+    setStepIndex((current) => Math.min(current + 1, visibleQuestions.length - 1))
+  }
+
+  function goBack() {
+    setFieldError('')
+    setSubmissionError('')
+    if (stepIndex === 0) {
+      setStarted(false)
+      return
+    }
+    setStepIndex((current) => current - 1)
+  }
+
+  async function submitResponse() {
+    if (isSubmitting || !validateCurrentQuestion()) return
+
     setIsSubmitting(true)
+    setSubmissionError('')
+    setIsWakingServer(false)
+    const controller = new AbortController()
+    const wakeupTimer = window.setTimeout(() => setIsWakingServer(true), 5000)
+    const timeoutTimer = window.setTimeout(() => controller.abort(), 60000)
+
     try {
-      const response = await apiRequest('/api/surveys', {
-        method: 'POST',
-        body: JSON.stringify({
-          locality: form.locality,
-          problem: form.concern,
-          supportNeeded: form.supportNeeded,
-          severity: form.severity,
-          accessibilityRating: form.accessibilityDifficulty,
-          affordabilityRating: form.affordabilityDifficulty,
-          transportationRating: form.transportationDifficulty,
-          awarenessRating: form.awarenessRequirement,
-          feedback: form.feedback,
-        }),
-      })
-      setSubmissionRef(response?.submissionRef || response?.value?.submissionRef || response?.reference || '')
+      const response = await submitSurveyV2(buildSubmissionPayload(answers), { signal: controller.signal })
+      if (!response?.submissionRef) throw new Error('The server did not return a submission reference.')
+      setSubmissionRef(response.submissionRef)
       setSubmissionComplete(true)
-      setForm(initialForm)
-      setCustomLocality(false)
     } catch (error) {
-      if (error.status === 409) {
-        setSubmissionError('A matching submission was recently received. Your feedback may already be included; please avoid resubmitting it.')
-      } else if (error.status === 429) {
-        setSubmissionError('Too many submissions were received from this connection. Please wait a little while before trying again.')
-      } else {
-        setSubmissionError(error.message || 'We could not submit your survey. Please try again later.')
-      }
+      setSubmissionError(getSubmissionError(error))
     } finally {
+      window.clearTimeout(wakeupTimer)
+      window.clearTimeout(timeoutTimer)
+      setIsWakingServer(false)
       setIsSubmitting(false)
     }
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    if (isLastQuestion) {
+      submitResponse()
+    } else {
+      goNext()
+    }
+  }
+
+  function submitAnotherResponse() {
+    setAnswers(createInitialAnswers())
+    setStarted(false)
+    setStepIndex(0)
+    setSubmissionRef('')
+    setSubmissionComplete(false)
+    setSubmissionError('')
+    setFieldError('')
+  }
+
+  function renderQuestion(question) {
+    if (question.type === 'locality') {
+      return (
+        <div className="grid gap-3">
+          <label className="sr-only" htmlFor="survey-locality">{question.label}</label>
+          <select
+            id="survey-locality"
+            name={question.id}
+            value={answers.locality}
+            onChange={(event) => updateAnswer(question.id, event.target.value)}
+            disabled={isLoadingLocalities || localities.length === 0}
+            aria-describedby={fieldError ? 'survey-field-error' : undefined}
+            aria-invalid={Boolean(fieldError)}
+            className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 focus-visible:outline-teal-700 disabled:bg-slate-100"
+          >
+            <option value="">{isLoadingLocalities ? 'Loading localities…' : 'Select your locality'}</option>
+            {localities.map((locality) => (
+              <option key={locality.name} value={locality.name}>{locality.name}</option>
+            ))}
+          </select>
+          {localityError && (
+            <div className="flex flex-wrap items-center gap-3 text-sm text-red-700" role="alert">
+              <span>{localityError}</span>
+              <button
+                type="button"
+                className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-teal-700"
+                onClick={() => {
+                  setIsLoadingLocalities(true)
+                  setLocalityError('')
+                  loadLocalities()
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+        </div>
+      )
+    }
+
+    if (question.type === 'textarea') {
+      return (
+        <div className="grid gap-2">
+          <textarea
+            id="survey-feedback"
+            name={question.id}
+            rows={5}
+            maxLength={question.maxLength}
+            value={answers.feedback}
+            onChange={(event) => updateAnswer(question.id, event.target.value)}
+            aria-describedby="survey-feedback-help survey-feedback-count"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 focus-visible:outline-teal-700"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <p id="survey-feedback-help">{question.helperText}</p>
+            <span id="survey-feedback-count" aria-live="polite">{answers.feedback.length}/1000</span>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="grid gap-2">
+        {question.options.map((option) => {
+          const isMultiSelect = question.type === 'multiselect'
+          const selected = isMultiSelect
+            ? answers[question.id].includes(option.value)
+            : answers[question.id] === option.value
+          const inputValue = typeof option.value === 'boolean' ? String(option.value) : option.value
+
+          return (
+            <label
+              key={option.value}
+              className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-800 transition hover:border-teal-700 hover:bg-teal-50 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal-700"
+            >
+              <input
+                className="h-5 w-5 shrink-0 accent-teal-700"
+                type={isMultiSelect ? 'checkbox' : 'radio'}
+                name={question.id}
+                value={inputValue}
+                checked={selected}
+                disabled={
+                  isMultiSelect
+                  && question.maxSelections
+                  && answers[question.id].length >= question.maxSelections
+                  && !selected
+                }
+                onChange={(event) => {
+                  if (isMultiSelect) {
+                    updateMultiSelect(question, option.value, event.target.checked)
+                  } else {
+                    updateAnswer(question.id, typeof option.value === 'boolean'
+                      ? event.target.value === 'true'
+                      : event.target.value)
+                  }
+                }}
+                aria-describedby={fieldError ? 'survey-field-error' : undefined}
+                aria-invalid={Boolean(fieldError)}
+              />
+              <span>{option.label}</span>
+            </label>
+          )
+        })}
+      </div>
+    )
   }
 
   return (
@@ -115,83 +358,123 @@ export default function SurveyPage() {
       <header className="page-heading">
         <span className="eyebrow">Community voice · Anonymous survey</span>
         <h1>Tell us about healthcare access in your area</h1>
-        <p>Your perspective helps build a clearer picture of community needs. Please do not include any personal or identifying details.</p>
       </header>
 
       <div className="privacy-banner" role="note">
         <span className="privacy-icon"><EyeOff size={21} /></span>
-        <div><strong>Your privacy matters</strong><p>No names, phone numbers, home addresses, or medical records are collected. Raw feedback is never publicly exposed.</p></div>
+        <div>
+          <strong>Your privacy matters</strong>
+          <p>Your responses are anonymous. Please do not include personal or identifying details.</p>
+        </div>
         <ShieldCheck className="privacy-shield" size={23} />
       </div>
 
       {submissionComplete ? (
         <div className="confirmation-card" role="status">
           <span className="success-icon"><CheckCircle2 size={26} /></span>
-          <span className="eyebrow">Thank you for sharing</span>
-          <h2>Your community feedback has been received.</h2>
-          <p>Keep this reference for your records. Your anonymous response contributes to community-level planning.</p>
-          {submissionRef ? <div className="reference-code"><span>Submission reference</span><strong>{submissionRef}</strong></div> : <div className="reference-code"><span>Submission status</span><strong>Received by the server</strong></div>}
-          <div className="confirmation-actions"><Link className="button button-primary" to="/map">View the live Gap Map <ArrowRight size={16} /></Link><button className="button button-outline" onClick={() => { setSubmissionRef(''); setSubmissionComplete(false) }} type="button">Submit another response</button></div>
+          <span className="eyebrow">{surveyDone.title}</span>
+          <h2>Thank you for sharing your response.</h2>
+          <div className="reference-code">
+            <span>{surveyDone.referenceLabel}</span>
+            <strong>{submissionRef}</strong>
+          </div>
+          <button className="button button-outline min-h-11" onClick={submitAnotherResponse} type="button">
+            {surveyDone.anotherLabel}
+          </button>
+        </div>
+      ) : !started ? (
+        <div className="form-card grid gap-5">
+          <h2 className="text-2xl font-semibold text-slate-900">{surveyIntro.title}</h2>
+          <p className="text-base text-slate-600">{surveyIntro.duration}</p>
+          <button className="button button-primary button-large min-h-11 w-full sm:w-fit" onClick={() => setStarted(true)} type="button">
+            {surveyIntro.startLabel} <ArrowRight size={17} />
+          </button>
         </div>
       ) : (
-        <form className="survey-form form-card" onSubmit={handleSubmit} noValidate>
-          <div className="form-section">
-            <div className="form-section-heading"><span>01</span><div><h2>About your locality</h2><p>Share the locality name only—never a street or home address.</p></div></div>
-            <label className="field-label" htmlFor="locality">Locality <span aria-hidden="true">*</span></label>
-            {customLocality ? (
-              <input id="locality" name="locality" required autoComplete="address-level2" value={form.locality} onChange={updateField} placeholder="Enter locality name" />
-            ) : (
-              <input id="locality" name="locality" list="locality-options" required autoComplete="off" value={form.locality} onChange={updateField} placeholder="Search or select a locality" />
-            )}
-            <datalist id="locality-options">{localities.map((locality) => <option key={locality.name} value={locality.name} />)}</datalist>
-            <button type="button" className="text-button" onClick={() => { setCustomLocality(!customLocality); setForm((current) => ({ ...current, locality: '' })) }}>
-              {customLocality ? 'Choose from mapped localities' : 'My locality is not listed — enter it'}
+        <form className="survey-v2-form form-card grid gap-6" onSubmit={handleSubmit} noValidate>
+          <input
+            type="text"
+            name="website"
+            value={answers.website}
+            onChange={(event) => updateAnswer('website', event.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="absolute -left-[9999px] h-px w-px"
+          />
+
+          <div className="grid gap-2" aria-label="Survey progress">
+            <div className="flex items-center justify-between text-sm font-medium text-slate-700">
+              <span>Question {stepIndex + 1} of {visibleQuestions.length}</span>
+              <span>{Math.round(((stepIndex + 1) / visibleQuestions.length) * 100)}%</span>
+            </div>
+            <div
+              className="h-2 overflow-hidden rounded-full bg-slate-200"
+              role="progressbar"
+              aria-valuemin={1}
+              aria-valuemax={visibleQuestions.length}
+              aria-valuenow={stepIndex + 1}
+              aria-label={`Question ${stepIndex + 1} of ${visibleQuestions.length}`}
+            >
+              <div
+                className="h-full rounded-full bg-teal-700 transition-all"
+                style={{ width: `${((stepIndex + 1) / visibleQuestions.length) * 100}%` }}
+              />
+            </div>
+          </div>
+
+          <fieldset className="grid gap-4 border-0 p-0">
+            <legend className="text-xl font-semibold leading-snug text-slate-900 sm:text-2xl">
+              {currentQuestion.label}
+              {!currentQuestion.optional && <span className="text-red-700" aria-hidden="true"> *</span>}
+              {currentQuestion.optional && <span className="ml-2 text-sm font-normal text-slate-500">Optional</span>}
+            </legend>
+            {renderQuestion(currentQuestion)}
+          </fieldset>
+
+          {fieldError && <p id="survey-field-error" className="text-sm font-medium text-red-700" role="alert">{fieldError}</p>}
+          {submissionError && <p className="text-sm font-medium text-red-700" role="alert">{submissionError}</p>}
+          {isWakingServer && (
+            <p className="text-sm text-slate-600" role="status">
+              Waking up the server, this can take up to a minute
+            </p>
+          )}
+
+          <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <button
+              className="button button-outline min-h-11 w-full sm:w-auto"
+              type="button"
+              onClick={goBack}
+              disabled={isSubmitting}
+            >
+              <ArrowLeft size={17} /> Back
             </button>
-            {localityError && <p className="field-note" role="status">{localityError}</p>}
-          </div>
-
-          <div className="form-section">
-            <div className="form-section-heading"><span>02</span><div><h2>Healthcare access</h2><p>Choose the options that best describe the situation in your community.</p></div></div>
-            <div className="form-grid">
-              <label className="field-label">General Healthcare Access Concern <span aria-hidden="true">*</span>
-                <select name="concern" required value={form.concern} onChange={updateField}><option value="">Select a concern</option>{concernOptions.map((option) => <option key={option}>{option}</option>)}</select>
-              </label>
-              <label className="field-label">Type of Support Needed <span aria-hidden="true">*</span>
-                <select name="supportNeeded" required value={form.supportNeeded} onChange={updateField}><option value="">Select support needed</option>{supportOptions.map((option) => <option key={option}>{option}</option>)}</select>
-              </label>
-              <label className="field-label">Overall Severity <span aria-hidden="true">*</span>
-                <select name="severity" required value={form.severity} onChange={updateField}><option value="">Select severity</option>{['Low', 'Medium', 'High'].map((option) => <option key={option}>{option}</option>)}</select>
-              </label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              {currentQuestion.optional && (
+                <button
+                  className="button button-outline min-h-11 w-full sm:w-auto"
+                  type="button"
+                  onClick={() => {
+                    setFieldError('')
+                    setStepIndex((current) => Math.min(current + 1, visibleQuestions.length - 1))
+                  }}
+                  disabled={isSubmitting}
+                >
+                  Skip
+                </button>
+              )}
+              {isLastQuestion ? (
+                <button className="button button-primary button-large min-h-11 w-full sm:w-auto" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? 'Submitting…' : submissionError ? 'Retry' : 'Submit response'}
+                  {!isSubmitting && <ArrowRight size={17} />}
+                </button>
+              ) : (
+                <button className="button button-primary button-large min-h-11 w-full sm:w-auto" type="button" onClick={goNext}>
+                  Next <ArrowRight size={17} />
+                </button>
+              )}
             </div>
           </div>
-
-          <div className="form-section">
-            <div className="form-section-heading"><span>03</span><div><h2>Difficulty ratings</h2><p>Rate each factor based on what people in this locality experience.</p></div></div>
-            <div className="rating-grid">
-              {factors.map(([name, label]) => (
-                <fieldset className="rating-field" key={name}>
-                  <legend>{label} <span aria-hidden="true">*</span></legend>
-                  <div className="segmented-control">
-                    {['LOW', 'MODERATE', 'HIGH'].map((level) => (
-                      <label key={level} className={form[name] === level ? `is-selected selected-${level.toLowerCase()}` : ''}>
-                        <input type="radio" name={name} value={level} checked={form[name] === level} onChange={updateField} />
-                        {level}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-            </div>
-          </div>
-
-          <div className="form-section">
-            <div className="form-section-heading"><span>04</span><div><h2>Anything else to share?</h2><p>Optional general feedback. Please keep it free of personal details.</p></div></div>
-            <label className="field-label" htmlFor="feedback">General feedback <span className="optional-label">Optional</span></label>
-            <textarea id="feedback" name="feedback" rows="4" maxLength="1000" value={form.feedback} onChange={updateField} placeholder="Share a general observation about healthcare access in your community…" />
-            <span className="character-count">{form.feedback.length}/1000</span>
-          </div>
-          {(fieldError || submissionError) && <p className="form-error form-alert" role="alert">{fieldError || submissionError}</p>}
-          <div className="form-submit-row"><p><ShieldCheck size={17} /> Your response is anonymous and securely submitted.</p><button className="button button-primary button-large" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Submitting…' : 'Submit anonymous survey'} <ArrowRight size={17} /></button></div>
         </form>
       )}
     </section>
