@@ -134,6 +134,7 @@ export default function HomePage() {
           <span className="eyebrow">Community outcomes</span>
           <h2>Recent Community Impact</h2>
           <p>Observed changes in locality-level unmet-need rates after completed camps. These associations do not prove causation.</p>
+          <Link className="card-link" to="/impact">{strings.impact.viewAll} <ArrowRight size={16} /></Link>
         </div>
         {impactFeedState === 'loading' ? <div className="loading-panel" role="status">Loading recent community impact…</div> :
           impactFeedState === 'error' ? <div className="inline-alert" role="alert">Recent community impact is temporarily unavailable.</div> :
