@@ -156,7 +156,7 @@ function LocalityInspector({ locality, trend, trendState, trendError }) {
   )
 }
 
-export default function MapPage() {
+export default function MapPageClassic() {
   const [searchParams] = useSearchParams()
   const [localities, setLocalities] = useState([])
   const [resources, setResources] = useState([])
