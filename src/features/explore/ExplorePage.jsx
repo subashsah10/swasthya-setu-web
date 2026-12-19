@@ -1,6 +1,6 @@
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Activity, Building2, CalendarDays, Check, Circle as CircleIcon, GitCompareArrows, HeartPulse, Hospital, MapPin, PanelRightClose, PanelRightOpen, Pill, Search, Stethoscope, X } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Circle as CircleIcon, GitCompareArrows, HeartPulse, Hospital, MapPin, PanelRightClose, PanelRightOpen, Pill, Presentation, Search, Stethoscope, X } from 'lucide-react'
 import { Circle as LeafletCircle, MapContainer, Marker, Popup, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -8,7 +8,7 @@ import { strings } from '../../strings.js'
 import { buildGaugeIcon } from './gaugeIcon.js'
 import { selectLocalityInUrl } from './urlState.js'
 import { useDemo } from '../../context/DemoContext.js'
-import { useAllTrends, useCamps, useLocalities, useResources, useSummary } from '../../hooks/useData.js'
+import { useAllTrends, useCamps, useLocalities, useRecommendations, useResources, useSummary } from '../../hooks/useData.js'
 import { useAuth } from '../../context/useAuth.js'
 import { barrierLabel, campStatusLabel, campTypeLabel, resourceCategoryLabel } from '../../lib/labels.js'
 import { percent, percentRange, relativeTime } from '../../lib/format.js'
@@ -16,6 +16,7 @@ import { formatMetricValue, getLocalityMetric, unavailableMetric } from './metri
 import { filterLocalities } from './filters.js'
 import { readMapUrlState, updateMapUrlState } from './urlState.js'
 import { localityAtWeek } from './story.js'
+import { buildPresentTour } from '../homeModel.js'
 import { LocalityStory } from './LocalityStory.jsx'
 import { Timeline } from './Timeline.jsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.jsx'
@@ -220,6 +221,7 @@ export default function ExplorePage() {
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackSpeed, setPlaybackSpeed] = useState(1)
+  const [tourStep, setTourStep] = useState(0)
   const storyRef = useRef(null)
   const { user } = useAuth()
   const showToast = useToast()
@@ -228,6 +230,9 @@ export default function ExplorePage() {
   const campQuery = useCamps(includeDemo)
   const trendQuery = useAllTrends(12, includeDemo)
   const summaryQuery = useSummary(includeDemo)
+  const plannerRole = user?.role === 'NGO' || user?.role === 'ADMIN'
+  const tourActive = params.get('tour') === '1'
+  const recommendationsQuery = useRecommendations(3, includeDemo, tourActive && plannerRole && tourStep === 4)
   const localities = localityQuery.data ?? EMPTY_LOCALITIES
   const resources = resourceQuery.data || []
   const camps = campQuery.data || []
@@ -245,7 +250,6 @@ export default function ExplorePage() {
   const storyLocality = selected && selectedWeek ? localityAtWeek(selected, selectedTrend, selectedWeek) : selected
   const isHistoricalWeek = Boolean(selectedWeek && latestDate && selectedWeek !== latestDate)
   const compareLocalities = (params.get('compare') || '').split(',').filter(Boolean).slice(0, 3)
-  const plannerRole = user?.role === 'NGO' || user?.role === 'ADMIN'
   const ordered = localities
   const temporalLocalities = selectedWeek
     ? ordered.map((item) => localityAtWeek(item, trendsByName.get(item.name.toLowerCase()), selectedWeek))
@@ -268,6 +272,7 @@ export default function ExplorePage() {
   const pending = localityQuery.isPending
   const fetching = localityQuery.isFetching || resourceQuery.isFetching || campQuery.isFetching || summaryQuery.isFetching || trendQuery.isFetching
   const error = localityQuery.error
+  const tourModel = useMemo(() => buildPresentTour(localities, trendEntries, recommendationsQuery.data?.recommendations?.[0] || null, plannerRole), [localities, plannerRole, recommendationsQuery.data, trendEntries])
 
   function metricForMap(locality) {
     if (isHistoricalWeek && layer !== 'need') return unavailableMetric(layer)
@@ -336,6 +341,28 @@ export default function ExplorePage() {
     if (selectedWeek === latestDate && weekDates.length > 1) selectWeek(weekDates[0])
     setIsPlaying(true)
   }
+  function exitPresentTour() {
+    setIsPlaying(false)
+    const next = new URLSearchParams(params)
+    next.delete('tour')
+    setParams(next, { replace: true })
+  }
+  function goToTourStep(index) {
+    const nextStep = Math.max(0, Math.min(4, index))
+    setTourStep(nextStep)
+    if (nextStep === 1 && tourModel.locality) {
+      setParams(selectLocalityInUrl(params, tourModel.locality.name), { replace: true })
+    } else if (nextStep === 2 && tourModel.topBarrier) {
+      setParams(updateMapUrlState(params, { layer: 'barrier', barrier: tourModel.topBarrier }), { replace: true })
+    } else if (nextStep === 3) {
+      const next = new URLSearchParams(params)
+      if (weekDates.length) next.set('week', weekDates[0])
+      setParams(next, { replace: true })
+      setIsPlaying(weekDates.length > 1)
+    } else {
+      setIsPlaying(false)
+    }
+  }
   function toggleCompare() {
     if (!selected) return
     const nextCompare = compareLocalities.includes(selected.name)
@@ -382,14 +409,23 @@ export default function ExplorePage() {
     setFilterBarrier('')
   }
   useEffect(() => {
-    function clearOnEscape(event) { if (event.key === 'Escape' && localityParam(params)) setParams(selectLocalityInUrl(params, null)) }
+    function clearOnEscape(event) {
+      if (event.key !== 'Escape') return
+      if (params.get('tour') === '1') {
+        setIsPlaying(false)
+        const next = new URLSearchParams(params)
+        next.delete('tour')
+        setParams(next, { replace: true })
+      }
+      else if (localityParam(params)) setParams(selectLocalityInUrl(params, null))
+    }
     window.addEventListener('keydown', clearOnEscape)
     return () => window.removeEventListener('keydown', clearOnEscape)
   }, [params, setParams])
 
   return <section className={`explore-workspace${collapsed ? ' panel-collapsed' : ''}`} aria-label={strings.explore.mapAriaLabel}>
     <div className="explore-map-area">
-      <div className="explore-map-header"><span className="explore-live-indicator"><i/> {strings.explore.mapContext}</span><span>{summaryQuery.data?.generatedAt ? `${strings.explore.updated} ${relativeTime(summaryQuery.data.generatedAt)}` : ''}</span><WakingUpMessage isPending={fetching}/></div>
+      <div className="explore-map-header"><span className="explore-live-indicator"><i/> {strings.explore.mapContext}</span><span>{summaryQuery.data?.generatedAt ? `${strings.explore.updated} ${relativeTime(summaryQuery.data.generatedAt)}` : ''}</span><WakingUpMessage isPending={fetching}/><Link className="explore-present-button" to={`?tour=1&demo=${includeDemo ? '1' : '0'}`}><Presentation size={15}/>{strings.home.present}</Link></div>
       <LayerControls layer={layer} barrier={activeBarrier} barrierOptions={barrierOptions} onLayerChange={changeLayer} onBarrierChange={changeBarrier} overlays={overlays} onToggleOverlay={toggleOverlay} resourceCount={mappedResources.length} campCount={mappableCamps.length}/>
       <div className="explore-overlay-status">
         <OverlayStatus enabled={overlays.has('facilities')} query={resourceQuery} loadingText={strings.explore.layerLoading} errorText={strings.explore.resourcesError} emptyText={strings.explore.noResourceLocations} hasItems={mappedResources.length > 0}/>
@@ -419,6 +455,16 @@ export default function ExplorePage() {
       {isHistoricalWeek && layer !== 'need' && <p className="explore-layer-history-note">{strings.explore.historicalLayerNote}</p>}
       <div className="explore-map-legend"><span className="explore-current-legend">{layer === 'barrier' ? barrierLabel(activeBarrier) : layer === 'travel' ? strings.explore.typicalTravel : layer === 'awareness' ? strings.explore.layerAwareness : strings.explore.layerNeed}</span><span><i className="legend-gradient"/>{layer === 'travel' ? `0–${maxTravel} ${strings.explore.minutes}` : strings.explore.rateScale}</span><span><i className="legend-dashed"/>{strings.explore.lowConfidence}</span><span><i className="legend-no-data"/>{strings.explore.insufficientLegend}</span><span><i className="legend-size" aria-hidden="true"/>{strings.explore.responseRing}</span><button type="button" title={strings.explore.markerMapDescription}><CircleIcon size={14}/> {strings.explore.howToRead}</button></div>
       <Timeline dates={weekDates} selectedDate={selectedWeek} latestDate={latestDate} query={trendQuery} isPlaying={isPlaying} onPlayPause={togglePlayback} speed={playbackSpeed} onSpeedChange={(value) => setPlaybackSpeed(value)} onSelectDate={selectWeek} onLive={showLiveWeek} onRetry={() => trendQuery.refetch()}/>
+      {tourActive && <section className="present-tour" role="dialog" aria-modal="false" aria-labelledby="present-tour-title">
+        <button type="button" className="present-tour-exit" onClick={exitPresentTour} aria-label={strings.home.tourExit}><X size={17}/></button>
+        {tourModel.disabled ? <><h2 id="present-tour-title">{strings.home.tourDisabledTitle}</h2><p>{tourModel.message}</p><button type="button" onClick={exitPresentTour}>{strings.home.tourExit}</button></> : <>
+          <span>{tourStep + 1} / 5</span><h2 id="present-tour-title">{[strings.home.tourOverviewTitle, strings.home.tourLocalityTitle, strings.home.tourBarrierTitle, strings.home.tourTimelineTitle, strings.home.tourActionTitle][tourStep]}</h2>
+          <p>{tourStep === 4 && plannerRole && (recommendationsQuery.isError || (recommendationsQuery.isSuccess && !recommendationsQuery.data?.recommendations?.length)) ? strings.home.tourRecommendationUnavailable : tourModel.steps[tourStep]}</p>
+          {tourStep === 4 && plannerRole && recommendationsQuery.data?.recommendations?.[0] && <p className="present-tour-recommendation"><strong>{strings.home.tourTopRecommendation}:</strong> {recommendationsQuery.data.recommendations[0].locality}</p>}
+          {tourStep === 4 && !plannerRole && <Link to={`/impact?demo=${includeDemo ? '1' : '0'}`}>{strings.home.tourOpenImpact}<ArrowRight size={15}/></Link>}
+          <div className="present-tour-actions"><button type="button" onClick={() => goToTourStep(tourStep - 1)} disabled={tourStep === 0}><ArrowLeft size={15}/>{strings.home.tourBack}</button><button type="button" onClick={tourStep === 4 ? exitPresentTour : () => goToTourStep(tourStep + 1)}>{tourStep === 4 ? strings.home.tourExit : strings.home.tourNext}<ArrowRight size={15}/></button></div>
+        </>}
+      </section>}
     </div>
     <aside className={`explore-panel${collapsed ? ' is-collapsed' : ''}${mobileSnap !== 'peek' ? ` snap-${mobileSnap}` : ''}`}>
       <div className="explore-panel-head"><div><span className="explore-eyebrow">{strings.explore.signals}</span><h1>{strings.explore.title}</h1></div><button type="button" className="explore-collapse" aria-label={collapsed ? strings.explore.openPanel : strings.explore.collapsePanel} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen size={18}/> : <PanelRightClose size={18}/>}</button><button type="button" className="explore-close-story" aria-label={strings.explore.closeStory} onClick={() => selectLocality(null)}><X size={18}/></button></div>

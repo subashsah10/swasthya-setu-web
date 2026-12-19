@@ -4,6 +4,7 @@ import {
   getCamps,
   getImpactFeed,
   getLocalities,
+  getRecommendations,
   getResources,
   getSummary,
 } from '../api/v2.js'
@@ -47,6 +48,14 @@ export function useImpactFeed(includeDemo = DEFAULT_INCLUDE_DEMO) {
   return useQuery({
     queryKey: ['impact-feed', { includeDemo }],
     queryFn: () => getImpactFeed({ includeDemo }),
+  })
+}
+
+export function useRecommendations(campsAvailable = 3, includeDemo = DEFAULT_INCLUDE_DEMO, enabled = true) {
+  return useQuery({
+    queryKey: ['recommendations', { campsAvailable, includeDemo }],
+    queryFn: () => getRecommendations(campsAvailable, { includeDemo }),
+    enabled,
   })
 }
 

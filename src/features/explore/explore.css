@@ -3,6 +3,17 @@
 .explore-workspace.panel-collapsed { grid-template-columns: minmax(0, 1fr) 0; }
 .explore-map-area { position: relative; min-width: 0; min-height: 0; background: #e8eeec; }
 .explore-map-header { position: absolute; inset: 12px 12px auto; z-index: 500; display: flex; align-items: center; gap: 12px; min-height: 40px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: var(--shadow-sm); padding: 6px 12px; color: var(--text-muted); font-size: 12px; }
+.explore-present-button { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 5px 9px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.present-tour { position: absolute; z-index: 700; top: 106px; right: 22px; width: min(370px, calc(100% - 32px)); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-lg); padding: 18px; color: var(--text); }
+.present-tour > span { color: var(--text-muted); font-size: 11px; font-weight: 800; }
+.present-tour h2 { margin: 7px 30px 8px 0; font-size: 18px; }
+.present-tour p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.present-tour > a { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--brand-600); font-weight: 800; }
+.present-tour-exit { position: absolute; top: 8px; right: 8px; min-width: 40px; min-height: 40px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); }
+.present-tour-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
+.present-tour-actions button, .present-tour > button:not(.present-tour-exit) { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 7px 11px; font: inherit; font-weight: 800; }
+.present-tour-actions button:last-child { background: var(--brand-600); color: white; }
+.present-tour-actions button:disabled { opacity: .45; }
 .explore-map-controls { position: absolute; z-index: 510; inset: 62px 12px auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
 .explore-map-controls > * { pointer-events: auto; }
 .explore-layer-switcher { display: grid; gap: 4px; max-width: min(570px, calc(100vw - 95px)); border: 1px solid var(--border); border-radius: 11px; background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: var(--shadow-sm); padding: 6px; }
@@ -131,7 +142,9 @@
   .explore-mobile-snaps button { min-height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); padding: 3px 9px; }
   .explore-mobile-snaps button[aria-pressed='true'] { border-color: var(--brand-500); background: var(--brand-50); }
   .explore-priority-list { max-height: 32%; }
-  .explore-map-header { right: 8px; left: 8px; top: 8px; }
+  .explore-map-header { right: 8px; left: 8px; top: 8px; gap: 6px; padding-inline: 7px; font-size: 10px; }
+  .explore-present-button { padding-inline: 6px; font-size: 10px; }
+  .present-tour { top: 56px; right: 10px; }
   .explore-map-controls { top: 56px; right: 8px; left: 8px; gap: 5px; }
   .explore-layer-switcher { max-width: calc(100vw - 86px); padding: 4px; }
   .explore-layer-switcher .ui-segmented button { padding: 5px 7px; font-size: 9px; }
