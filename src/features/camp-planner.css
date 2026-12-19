@@ -1,0 +1,19 @@
+.camp-plan-map-wrap { position: relative; min-width: 0; height: 340px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #edf1ef; }
+.camp-plan-map { width: 100%; height: 100%; }
+.camp-plan-map-note { position: absolute; z-index: 500; right: 8px; bottom: 7px; margin: 0; border-radius: 5px; background: var(--surface); padding: 4px 7px; color: var(--text-muted); font-size: 9px; }
+.camp-plan-map-empty { min-height: 130px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 10px; background: var(--surface-muted); color: var(--text-muted); padding: 16px; text-align: center; font-size: 12px; }
+.camp-plan-pin { border: 0; background: transparent; }
+.camp-plan-pin > span { width: 42px; height: 42px; display: grid; place-items: center; border: 3px solid var(--surface); border-radius: 50% 50% 50% 4px; background: var(--critical); color: #fff; box-shadow: 0 2px 8px #142b3755; transform: rotate(-45deg); }
+.camp-plan-pin > span > b { font-size: 13px; font-weight: 900; transform: rotate(45deg); }
+.camp-plan-map .leaflet-control-zoom a { min-width: 44px; min-height: 44px; line-height: 44px; }
+@media (max-width: 760px) { .camp-plan-map-wrap { height: 270px; } }
+@media print {
+  @page { size: landscape; margin: 9mm; }
+  body.print-camp-plan * { visibility: hidden !important; }
+  body.print-camp-plan .camp-plan-print, body.print-camp-plan .camp-plan-print * { visibility: visible !important; }
+  body.print-camp-plan .camp-plan-print { position: fixed !important; inset: 0 !important; width: 100% !important; max-height: 100% !important; overflow: hidden !important; background: #fff !important; color: #111 !important; padding: 8px !important; }
+  body.print-camp-plan .camp-plan-map-wrap { height: 210px !important; }
+  body.print-camp-plan .leaflet-control-zoom, body.print-camp-plan .leaflet-control-scale, body.print-camp-plan .camp-plan-map-note { display: none !important; }
+  body.print-camp-plan .camp-plan-pin > span { transform: none; border-radius: 50%; }
+  body.print-camp-plan .camp-plan-pin > span > b { transform: none; }
+}
