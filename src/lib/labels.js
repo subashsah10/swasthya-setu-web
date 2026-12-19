@@ -22,6 +22,13 @@ const labels = {
   },
   confidence: { HIGH: 'High confidence', MEDIUM: 'Medium confidence', LOW: 'Low confidence' },
   bands: { LOW: 'Low', MODERATE: 'Moderate', HIGH: 'High', CRITICAL: 'Critical' },
+  resourceCategories: {
+    HOSPITAL: 'Hospital', CLINIC: 'Clinic', PHARMACY: 'Pharmacy',
+    HEALTH_CENTER: 'Health centre', PRIMARY_HEALTH_CENTER: 'Primary health centre',
+    DIAGNOSTIC_CENTRE: 'Diagnostic centre', DIAGNOSTIC_CENTER: 'Diagnostic centre',
+    COMMUNITY_HEALTH_CENTER: 'Community health centre', NGO: 'Community organisation',
+  },
+  campStatuses: { PLANNED: 'Upcoming', COMPLETED: 'Completed' },
 }
 
 export function labelFor(group, value) {
@@ -35,3 +42,5 @@ export const supportPreferenceLabel = (value) => labelFor('supportPreferences', 
 export const impactStatusLabel = (value) => labelFor('impactStatuses', value)
 export const confidenceLabel = (value) => labelFor('confidence', value)
 export const bandLabel = (value) => labelFor('bands', value)
+export const resourceCategoryLabel = (value) => labelFor('resourceCategories', value)
+export const campStatusLabel = (value) => labelFor('campStatuses', value)

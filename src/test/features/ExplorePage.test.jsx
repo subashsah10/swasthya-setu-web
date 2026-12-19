@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildGaugeIcon } from '../../features/explore/gaugeIcon.js'
-import { selectLocalityInUrl } from '../../features/explore/urlState.js'
+import { readMapUrlState, selectLocalityInUrl, updateMapUrlState } from '../../features/explore/urlState.js'
 
 describe('Explore map gauge markers', () => {
   it('renders an accessible rate and solid ring for an OK locality', () => {
@@ -34,5 +34,21 @@ describe('Explore selection URL', () => {
     expect(selected.get('demo')).toBe('1')
     expect(new URLSearchParams(selected.toString()).get('locality')).toBe('Harohalli')
     expect(selectLocalityInUrl(selected, null).has('locality')).toBe(false)
+  })
+
+  it('round-trips active metrics, barrier choice, and map overlay toggles', () => {
+    const state = updateMapUrlState(new URLSearchParams('demo=1'), {
+      layer: 'barrier',
+      barrier: 'COST',
+      overlays: new Set(['rings', 'facilities', 'camps']),
+    })
+    expect(state.toString()).toContain('layer=barrier')
+    expect(state.toString()).toContain('barrier=COST')
+    expect(readMapUrlState(new URLSearchParams(state)).layer).toBe('barrier')
+    expect([...readMapUrlState(new URLSearchParams(state)).overlays]).toEqual(['rings', 'facilities', 'camps'])
+
+    const resetOverlays = updateMapUrlState(state, { overlays: new Set() })
+    expect([...readMapUrlState(new URLSearchParams(resetOverlays)).overlays]).toEqual([])
+    expect(readMapUrlState(new URLSearchParams('')).overlays.has('rings')).toBe(true)
   })
 })
