@@ -1,0 +1,59 @@
+.explore-story-print { margin: 0; }
+.story-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.story-header > div { min-width: 0; }
+.story-header h2 { margin: 3px 0; color: var(--text); font-size: 21px; }
+.story-header .explore-close-story { display: grid; flex: 0 0 auto; }
+.story-priority { color: var(--text-muted); font-size: 10px; }
+.story-print-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: var(--text-muted); font-size: 10px; }
+.story-print-meta .demo-chip { min-height: 24px; font-size: 10px; }
+.story-response-count { margin: 16px 0 5px; color: var(--text-muted); font-size: 12px; font-weight: 800; }
+.story-survey-link { min-height: 44px; display: inline-flex; align-items: center; border-radius: 8px; background: var(--brand-500); color: var(--surface); padding: 8px 12px; font-weight: 800; }
+.story-ci { margin: 12px 0 8px; }
+.story-ci-track { position: relative; height: 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-muted); }
+.story-ci-range { position: absolute; top: 2px; bottom: 2px; border-radius: 999px; background: var(--brand-100); }
+.story-ci-point { position: absolute; top: 50%; width: 10px; height: 10px; border: 2px solid var(--surface); border-radius: 50%; background: var(--brand-700); transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--brand-700); }
+.story-ci-labels { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 5px; color: var(--text-muted); font-size: 9px; }
+.story-ci-labels strong { color: var(--text); text-align: center; }
+.story-ci-missing, .story-empty-note { color: var(--text-muted); font-size: 11px; }
+.story-section { margin-top: 16px; }
+.story-section h3 { margin: 0 0 8px; color: var(--text); font-size: 12px; }
+.story-trend { display: grid; gap: 4px; }
+.story-trend svg { width: 100%; min-height: 70px; overflow: visible; }
+.story-change { width: fit-content; min-height: 28px; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--surface-muted); color: var(--text); padding: 4px 8px; font-size: 10px; font-weight: 800; }
+.story-change.is-up { background: color-mix(in srgb, var(--critical) 12%, var(--surface)); color: var(--critical-text); }
+.story-change.is-down { background: color-mix(in srgb, var(--low) 15%, var(--surface)); color: var(--low-text); }
+.story-trend-dates { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 9px; }
+.story-bars { display: grid; gap: 8px; }
+.story-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; color: var(--text); font-size: 10px; text-transform: capitalize; }
+.story-bar > span { overflow-wrap: anywhere; }
+.story-bar > strong { font-size: 10px; }
+.story-bar > i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--surface-muted); overflow: hidden; }
+.story-bar > i > b { display: block; height: 100%; border-radius: inherit; background: var(--brand-500); }
+.story-note { margin: 7px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.45; }
+.story-facts { display: grid; gap: 7px; margin: 0; }
+.story-facts > div { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; }
+.story-facts dt { color: var(--text-muted); }
+.story-facts dd { margin: 0; color: var(--text); font-weight: 800; text-align: right; }
+.story-places { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.story-places li { display: grid; gap: 2px; border-bottom: 1px solid var(--border); padding: 0 0 6px; font-size: 10px; }
+.story-places li strong { color: var(--text); }
+.story-places li span { color: var(--text-muted); }
+.story-rationale { margin: 0; color: var(--text); font-size: 11px; line-height: 1.5; }
+.story-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.story-actions button, .story-actions a { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 7px 9px; font: inherit; font-size: 10px; font-weight: 800; text-decoration: none; }
+.story-actions button[aria-pressed='true'] { border-color: var(--brand-500); background: var(--brand-50); color: var(--brand-700); }
+.story-actions button:disabled { opacity: .5; }
+.explore-compare-float { position: absolute; z-index: 530; right: 14px; bottom: 126px; min-height: 42px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); padding: 7px 12px; font-size: 11px; font-weight: 800; text-decoration: none; }
+.explore-layer-history-note { position: absolute; z-index: 505; top: 218px; left: 12px; max-width: 360px; margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-sm); padding: 8px 10px; color: var(--text); font-size: 10px; }
+@media print {
+  body.print-locality-brief * { visibility: hidden !important; }
+  body.print-locality-brief .explore-story-print, body.print-locality-brief .explore-story-print * { visibility: visible !important; }
+  body.print-locality-brief .explore-story-print { position: fixed !important; inset: 0 !important; width: 100% !important; max-height: none !important; margin: 0 !important; border: 0 !important; background: #fff !important; color: #111 !important; overflow: visible !important; padding: 24px !important; }
+  body.print-locality-brief .explore-story-print .story-actions, body.print-locality-brief .explore-story-print .explore-close-story { display: none !important; }
+  body.print-locality-brief .explore-story-print .story-section, body.print-locality-brief .explore-story-print .story-ci, body.print-locality-brief .explore-story-print .explore-big-rate { break-inside: avoid; }
+}
+@media (max-width: 1023px) {
+  .explore-panel { padding-bottom: 72px; }
+  .explore-compare-float { bottom: 192px; right: 10px; }
+  .explore-layer-history-note { top: 206px; left: 8px; right: 8px; }
+}

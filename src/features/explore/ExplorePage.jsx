@@ -1,27 +1,33 @@
-import { createElement, useEffect, useMemo, useState } from 'react'
+import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Activity, Building2, CalendarDays, Check, Circle as CircleIcon, HeartPulse, Hospital, MapPin, PanelRightClose, PanelRightOpen, Pill, Search, Stethoscope, X } from 'lucide-react'
+import { Activity, Building2, CalendarDays, Check, Circle as CircleIcon, GitCompareArrows, HeartPulse, Hospital, MapPin, PanelRightClose, PanelRightOpen, Pill, Search, Stethoscope, X } from 'lucide-react'
 import { Circle as LeafletCircle, MapContainer, Marker, Popup, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
 import L from 'leaflet'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { strings } from '../../strings.js'
 import { buildGaugeIcon } from './gaugeIcon.js'
 import { selectLocalityInUrl } from './urlState.js'
 import { useDemo } from '../../context/DemoContext.js'
-import { useCamps, useLocalities, useResources, useSummary } from '../../hooks/useData.js'
+import { useAllTrends, useCamps, useLocalities, useResources, useSummary } from '../../hooks/useData.js'
+import { useAuth } from '../../context/useAuth.js'
 import { barrierLabel, campStatusLabel, campTypeLabel, resourceCategoryLabel } from '../../lib/labels.js'
 import { percent, percentRange, relativeTime } from '../../lib/format.js'
-import { formatMetricValue, getLocalityMetric } from './metrics.js'
+import { formatMetricValue, getLocalityMetric, unavailableMetric } from './metrics.js'
 import { filterLocalities } from './filters.js'
 import { readMapUrlState, updateMapUrlState } from './urlState.js'
+import { localityAtWeek } from './story.js'
+import { LocalityStory } from './LocalityStory.jsx'
+import { Timeline } from './Timeline.jsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.jsx'
 import { ErrorState } from '../../ui/ErrorState.jsx'
 import { Skeleton } from '../../ui/Skeleton.jsx'
 import { WakingUpMessage } from '../../ui/WakingUpMessage.jsx'
+import { useToast } from '../../ui/useToast.js'
 import './explore.css'
 
 const hasCoordinates = (place) => Number.isFinite(place?.latitude) && Number.isFinite(place?.longitude)
 const EMPTY_LOCALITIES = []
+const EMPTY_TRENDS = []
 const localityParam = (params) => params.get('locality')
 
 function MapViewport({ localities, selected, onZoomChange }) {
@@ -108,8 +114,34 @@ function campPosition(camp, camps, locality) {
   return [latitude, longitude]
 }
 
-function mapMetric(locality, layer, barrier, maxTravel) {
-  return getLocalityMetric(locality, layer, barrier, maxTravel)
+function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, onHover, showLabel }) {
+  const markerRef = useRef(null)
+  const [icon] = useState(() => buildGaugeIcon(locality, false, metric, true))
+  useEffect(() => {
+    const element = markerRef.current?.getElement()
+    const gauge = element?.querySelector('.need-gauge')
+    const ring = element?.querySelector('.gauge-value')
+    const text = element?.querySelector('text')
+    if (!element || !gauge || !ring || !text) return
+    const size = Math.max(40, Math.min(68, 36 + Math.sqrt(Math.max(0, locality.need?.count || 0)) * 2.3))
+    const circumference = 2 * Math.PI * 32
+    const available = metric.available
+    gauge.classList.toggle('is-selected', selected)
+    gauge.classList.toggle('is-no-data', !available)
+    gauge.classList.toggle('is-critical', locality.need?.band === 'CRITICAL' && available)
+    gauge.style.transform = `scale(${(size / 68) * (selected ? 1.16 : 1)})`
+    ring.classList.toggle('is-low-confidence', Boolean(metric.lowConfidence))
+    ring.setAttribute('stroke', available ? metric.color : '#8a98a3')
+    ring.setAttribute('stroke-dasharray', available ? `${(circumference * Math.max(0, Math.min(1, metric.fraction))).toFixed(2)} ${circumference.toFixed(2)}` : `0 ${circumference.toFixed(2)}`)
+    text.textContent = !available ? '\u2013' : metric.unit === 'minutes' ? `${Math.round(metric.value)}m` : `${Math.round(metric.value * 100)}%`
+    const label = available ? `${locality.name}, ${metric.unit === 'minutes' ? `${Math.round(metric.value)} minutes` : `${Math.round(metric.value * 100)} percent unmet need`}` : `${locality.name}, ${strings.explore.noResponses.toLowerCase()}`
+    element.setAttribute('aria-label', label)
+    element.setAttribute('title', label)
+  }, [locality, metric, selected])
+  return <Marker ref={markerRef} position={[locality.latitude, locality.longitude]} icon={icon} opacity={opacity} keyboard title={locality.name} eventHandlers={{ click: onSelect, mouseover: () => onHover(locality.name), mouseout: () => onHover('') }}>
+    <Popup><strong>{locality.name}</strong><br/>{metric.available ? `${formatMetricValue(metric)} ${metric.label}` : strings.explore.insufficientLegend}<br/>{locality.need?.count ?? 0} {strings.explore.responsesWord}</Popup>
+    {showLabel && <Tooltip permanent direction="bottom" offset={[0, 18]} className="locality-marker-label">{locality.name}</Tooltip>}
+  </Marker>
 }
 
 function LayerControls({ layer, barrier, barrierOptions, onLayerChange, onBarrierChange, overlays, onToggleOverlay, resourceCount, campCount }) {
@@ -150,20 +182,15 @@ function LocalityFilters({ bands, onToggleBand, barrier, barrierOptions, onBarri
   </div>
 }
 
-function PriorityRow({ locality, index, selected, onSelect }) {
+function PriorityRow({ locality, index, selected, onSelect, historical = false }) {
   const need = locality.need || {}
   const enough = need.status === 'OK' && Number.isFinite(need.smoothedRate)
   const topBarrier = Object.entries(need.barrierShares || {}).sort((a, b) => b[1] - a[1])[0]?.[0]
   return <button className={`explore-priority-row${selected ? ' is-selected' : ''}`} type="button" onClick={() => onSelect(locality)}>
     <span className="explore-rank">{index + 1}</span>
-    <span className="explore-row-copy"><strong>{locality.name}</strong><span>{enough ? `${percent(need.smoothedRate)} (${percentRange(need.ciLow, need.ciHigh)}) · ${need.confidence || strings.explore.unknownConfidence} ${strings.explore.confidenceWord} · ${need.count ?? 0} ${strings.explore.responsesWord}` : strings.explore.noResponses}{enough && topBarrier && <em className="explore-barrier-chip">{barrierLabel(topBarrier)}</em>}</span></span>
-    <span className={`explore-band band-${String(need.band || 'neutral').toLowerCase()}`}>{enough ? need.band || strings.explore.needBadge : strings.explore.noDataBadge}</span>
+    <span className="explore-row-copy"><strong>{locality.name}</strong><span>{enough ? `${percent(need.smoothedRate)} (${percentRange(need.ciLow, need.ciHigh)}) · ${historical ? `${strings.explore.latestLabel.toLowerCase()} ` : ''}${need.confidence || strings.explore.unknownConfidence} ${strings.explore.confidenceWord} · ${need.count ?? 0} ${strings.explore.responsesWord}` : strings.explore.noResponses}{enough && topBarrier && <em className="explore-barrier-chip">{historical ? `${strings.explore.latestLabel}: ` : ''}{barrierLabel(topBarrier)}</em>}</span></span>
+    <span className={`explore-band band-${String(need.band || 'neutral').toLowerCase()}`}>{enough ? `${historical ? `${strings.explore.latestLabel}: ` : ''}${need.band || strings.explore.needBadge}` : strings.explore.noDataBadge}</span>
   </button>
-}
-
-function LocalityStory({ locality }) {
-  if (!locality) return <div className="explore-placeholder"><MapPin size={24}/><p>{strings.explore.selectHint}</p></div>
-  return <section className="explore-story" aria-live="polite"><span className="explore-eyebrow">{strings.explore.localityStory}</span><h2>{locality.name}</h2><p className="explore-placeholder-copy">{strings.explore.storyComingNext}</p></section>
 }
 
 function formatCampDate(value) {
@@ -191,9 +218,15 @@ export default function ExplorePage() {
   const [selectedBands, setSelectedBands] = useState([])
   const [filterBarrier, setFilterBarrier] = useState('')
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [playbackSpeed, setPlaybackSpeed] = useState(1)
+  const storyRef = useRef(null)
+  const { user } = useAuth()
+  const showToast = useToast()
   const localityQuery = useLocalities(includeDemo)
   const resourceQuery = useResources(includeDemo)
   const campQuery = useCamps(includeDemo)
+  const trendQuery = useAllTrends(12, includeDemo)
   const summaryQuery = useSummary(includeDemo)
   const localities = localityQuery.data ?? EMPTY_LOCALITIES
   const resources = resourceQuery.data || []
@@ -201,8 +234,23 @@ export default function ExplorePage() {
   const mapState = readMapUrlState(params)
   const layer = mapState.layer
   const overlays = mapState.overlays
+  const trendEntries = trendQuery.data?.localities ?? EMPTY_TRENDS
+  const weekDates = useMemo(() => [...new Set(trendEntries.flatMap((item) => item.series.map((point) => point.date).filter(Boolean)))].sort(), [trendEntries])
+  const latestDate = weekDates.at(-1) || ''
+  const requestedWeek = params.get('week')
+  const selectedWeek = weekDates.includes(requestedWeek) ? requestedWeek : latestDate
   const selected = localities.find((item) => item.name.toLowerCase() === (localityParam(params) || '').toLowerCase()) || null
+  const trendsByName = useMemo(() => new Map(trendEntries.map((item) => [item.locality.toLowerCase(), item])), [trendEntries])
+  const selectedTrend = selected ? trendsByName.get(selected.name.toLowerCase()) || null : null
+  const storyLocality = selected && selectedWeek ? localityAtWeek(selected, selectedTrend, selectedWeek) : selected
+  const isHistoricalWeek = Boolean(selectedWeek && latestDate && selectedWeek !== latestDate)
+  const compareLocalities = (params.get('compare') || '').split(',').filter(Boolean).slice(0, 3)
+  const plannerRole = user?.role === 'NGO' || user?.role === 'ADMIN'
   const ordered = localities
+  const temporalLocalities = selectedWeek
+    ? ordered.map((item) => localityAtWeek(item, trendsByName.get(item.name.toLowerCase()), selectedWeek))
+    : ordered
+  const temporalByName = new Map(temporalLocalities.map((item) => [item.name.toLowerCase(), item]))
   const barrierOptions = useMemo(() => [...new Set(localities.flatMap((item) => Object.keys(item.need?.barrierShares || {})))].sort(), [localities])
   const maxTravel = useMemo(() => {
     const values = localities.filter((item) => item.context?.status !== 'INSUFFICIENT_DATA')
@@ -218,8 +266,13 @@ export default function ExplorePage() {
     || (!['CANCELLED', 'COMPLETED', 'INACTIVE'].includes(String(camp.status || '').toUpperCase()) && camp.campDate >= today))
   const mappableCamps = visibleCamps.filter((camp) => localities.some((item) => item.name.toLowerCase() === (camp.locality || '').toLowerCase() && hasCoordinates(item)))
   const pending = localityQuery.isPending
-  const fetching = localityQuery.isFetching || resourceQuery.isFetching || campQuery.isFetching || summaryQuery.isFetching
+  const fetching = localityQuery.isFetching || resourceQuery.isFetching || campQuery.isFetching || summaryQuery.isFetching || trendQuery.isFetching
   const error = localityQuery.error
+
+  function metricForMap(locality) {
+    if (isHistoricalWeek && layer !== 'need') return unavailableMetric(layer)
+    return getLocalityMetric(locality, layer, activeBarrier, maxTravel)
+  }
 
   useEffect(() => {
     if (layer === 'barrier' && mapState.barrier !== activeBarrier && activeBarrier) {
@@ -227,8 +280,85 @@ export default function ExplorePage() {
     }
   }, [activeBarrier, layer, mapState.barrier, params, setParams])
 
+  useEffect(() => {
+    if (!trendQuery.isSuccess || !params.has('week') || weekDates.includes(params.get('week'))) return
+    const next = new URLSearchParams(params)
+    next.delete('week')
+    setParams(next, { replace: true })
+  }, [params, setParams, trendQuery.isSuccess, weekDates])
+
+  useEffect(() => {
+    if (!isPlaying || !latestDate) return undefined
+    const index = weekDates.indexOf(selectedWeek)
+    const timer = window.setTimeout(() => {
+      if (index >= weekDates.length - 1) {
+        setIsPlaying(false)
+        return
+      }
+      setParams((current) => {
+        const next = new URLSearchParams(current)
+        next.set('week', weekDates[index + 1])
+        return next
+      }, { replace: true })
+    }, index >= weekDates.length - 1 ? 0 : 900 / playbackSpeed)
+    return () => window.clearTimeout(timer)
+  }, [isPlaying, latestDate, playbackSpeed, selectedWeek, setParams, weekDates])
+
+  const selectedName = selected?.name
+  useEffect(() => {
+    if (!selectedName) return undefined
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = window.setTimeout(() => storyRef.current?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' }), 40)
+    return () => window.clearTimeout(timer)
+  }, [selectedName])
+
   function selectLocality(item) {
+    if (window.matchMedia('(max-width: 1023px)').matches) setMobileSnap('full')
     setParams(selectLocalityInUrl(params, item?.name), { replace: false })
+  }
+  function selectWeek(date) {
+    setIsPlaying(false)
+    const next = new URLSearchParams(params)
+    next.set('week', date)
+    setParams(next, { replace: true })
+  }
+  function showLiveWeek() {
+    setIsPlaying(false)
+    const next = new URLSearchParams(params)
+    next.delete('week')
+    setParams(next, { replace: true })
+  }
+  function togglePlayback() {
+    if (isPlaying) {
+      setIsPlaying(false)
+      return
+    }
+    if (selectedWeek === latestDate && weekDates.length > 1) selectWeek(weekDates[0])
+    setIsPlaying(true)
+  }
+  function toggleCompare() {
+    if (!selected) return
+    const nextCompare = compareLocalities.includes(selected.name)
+      ? compareLocalities.filter((name) => name !== selected.name)
+      : compareLocalities.length < 3 ? [...compareLocalities, selected.name] : null
+    if (!nextCompare) {
+      showToast(strings.explore.compareLimit)
+      return
+    }
+    const next = new URLSearchParams(params)
+    if (nextCompare.length) next.set('compare', nextCompare.join(','))
+    else next.delete('compare')
+    setParams(next, { replace: true })
+  }
+  async function copyCurrentLink() {
+    try {
+      const shareUrl = new URL(window.location.href)
+      if (!shareUrl.searchParams.has('demo')) shareUrl.searchParams.set('demo', includeDemo ? '1' : '0')
+      await navigator.clipboard.writeText(shareUrl.href)
+      showToast(strings.explore.copyLinkSuccess)
+    } catch {
+      showToast(strings.explore.copyLinkError)
+    }
   }
   function changeLayer(nextLayer) {
     const nextBarrier = nextLayer === 'barrier' ? activeBarrier : ''
@@ -268,7 +398,8 @@ export default function ExplorePage() {
       {pending && !localityQuery.data ? <div className="explore-map-skeleton" aria-label="Loading map"><Skeleton width="100%" height="100%"/></div> : error && !localityQuery.data ? <div className="explore-map-error"><ErrorState message={error.message} onRetry={() => localityQuery.refetch()}/></div> : <MapContainer center={[13.02, 77.6]} zoom={10} zoomControl={false} scrollWheelZoom keyboard className="explore-leaflet" aria-label={strings.explore.metricMapAriaLabel}>
         <MapViewport localities={localities} selected={selected} onZoomChange={setMapZoom}/><MapTiles/><ZoomControl position="bottomright"/><ScaleControl position="bottomright"/>
         {overlays.has('rings') && ordered.filter(hasCoordinates).map((locality) => {
-          const metric = mapMetric(locality, layer, activeBarrier, maxTravel)
+          const temporalLocality = temporalByName.get(locality.name) || locality
+          const metric = metricForMap(temporalLocality)
           const match = filteredNames.has(locality.name)
           return <LeafletCircle key={`catchment-${locality.name}`} center={[locality.latitude, locality.longitude]} radius={(locality.catchmentRadiusKm ?? 3) * 1000} pathOptions={{ color: metric.color, fillColor: metric.color, fillOpacity: match ? 0.12 : 0.025, opacity: match ? 0.8 : 0.2, weight: 1.5, dashArray: '5 6' }}><Tooltip>{strings.explore.approximateCatchment}</Tooltip></LeafletCircle>
         })}
@@ -279,22 +410,43 @@ export default function ExplorePage() {
           const statusLabel = campStatusLabel(String(camp.status || '').toUpperCase())
           return <Marker key={`camp-${camp.id || camp.title}`} position={campPosition(camp, mappableCamps, locality)} icon={campPin(completed)} title={`${camp.title || strings.explore.camps}, ${statusLabel}`}><Popup><strong>{camp.title || strings.explore.camps}</strong><br/>{campTypeLabel(camp.campType)}<br/>{statusLabel}: {formatCampDate(camp.campDate)}<br/>{strings.explore.approximatePosition}</Popup></Marker>
         })}
-        {ordered.filter(hasCoordinates).map((locality) => {
-          const metric = mapMetric(locality, layer, activeBarrier, maxTravel)
+        {temporalLocalities.filter(hasCoordinates).map((locality) => {
+          const metric = metricForMap(locality)
           const match = filteredNames.has(locality.name)
-          return <Marker key={locality.name} position={[locality.latitude, locality.longitude]} icon={buildGaugeIcon(locality, selected?.name === locality.name, metric)} opacity={match ? 1 : 0.22} keyboard title={locality.name} eventHandlers={{ click: () => selectLocality(locality), mouseover: () => setHovered(locality.name), mouseout: () => setHovered('') }}><Popup><strong>{locality.name}</strong><br/>{metric.available ? `${formatMetricValue(metric)} ${metric.label}` : strings.explore.insufficientLegend}<br/>{locality.need?.count ?? 0} {strings.explore.responsesWord}</Popup>{(mapZoom >= 10 || selected?.name === locality.name || hovered === locality.name) && <Tooltip permanent direction="bottom" offset={[0, 18]} className="locality-marker-label">{locality.name}</Tooltip>}</Marker>
+          return <AnimatedGaugeMarker key={locality.name} locality={locality} selected={selected?.name === locality.name} metric={metric} opacity={match ? 1 : 0.22} onSelect={() => selectLocality(locality)} onHover={setHovered} showLabel={mapZoom >= 10 || selected?.name === locality.name || hovered === locality.name}/>
         })}
       </MapContainer>}
+      {isHistoricalWeek && layer !== 'need' && <p className="explore-layer-history-note">{strings.explore.historicalLayerNote}</p>}
       <div className="explore-map-legend"><span className="explore-current-legend">{layer === 'barrier' ? barrierLabel(activeBarrier) : layer === 'travel' ? strings.explore.typicalTravel : layer === 'awareness' ? strings.explore.layerAwareness : strings.explore.layerNeed}</span><span><i className="legend-gradient"/>{layer === 'travel' ? `0–${maxTravel} ${strings.explore.minutes}` : strings.explore.rateScale}</span><span><i className="legend-dashed"/>{strings.explore.lowConfidence}</span><span><i className="legend-no-data"/>{strings.explore.insufficientLegend}</span><span><i className="legend-size" aria-hidden="true"/>{strings.explore.responseRing}</span><button type="button" title={strings.explore.markerMapDescription}><CircleIcon size={14}/> {strings.explore.howToRead}</button></div>
+      <Timeline dates={weekDates} selectedDate={selectedWeek} latestDate={latestDate} query={trendQuery} isPlaying={isPlaying} onPlayPause={togglePlayback} speed={playbackSpeed} onSpeedChange={(value) => setPlaybackSpeed(value)} onSelectDate={selectWeek} onLive={showLiveWeek} onRetry={() => trendQuery.refetch()}/>
     </div>
     <aside className={`explore-panel${collapsed ? ' is-collapsed' : ''}${mobileSnap !== 'peek' ? ` snap-${mobileSnap}` : ''}`}>
       <div className="explore-panel-head"><div><span className="explore-eyebrow">{strings.explore.signals}</span><h1>{strings.explore.title}</h1></div><button type="button" className="explore-collapse" aria-label={collapsed ? strings.explore.openPanel : strings.explore.collapsePanel} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen size={18}/> : <PanelRightClose size={18}/>}</button><button type="button" className="explore-close-story" aria-label={strings.explore.closeStory} onClick={() => selectLocality(null)}><X size={18}/></button></div>
       <div className="explore-mobile-snaps"><span className="explore-sheet-handle" aria-hidden="true"/><button type="button" aria-pressed={mobileSnap === 'peek'} onClick={() => setMobileSnap('peek')}>{strings.explore.mobileList}</button><button type="button" aria-pressed={mobileSnap === 'half'} onClick={() => setMobileSnap('half')}>{strings.explore.mobileHalf}</button><button type="button" aria-pressed={mobileSnap === 'full'} onClick={() => setMobileSnap('full')}>{strings.explore.mobileFull}</button></div>
       <label className="explore-search"><Search size={16}/><input aria-label={strings.explore.searchLabel} placeholder={strings.explore.search} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" aria-label={strings.explore.clearSearch} onClick={() => setSearch('')}><X size={14}/></button>}</label>
       <LocalityFilters bands={selectedBands} onToggleBand={toggleBand} barrier={filterBarrier} barrierOptions={barrierOptions} onBarrier={setFilterBarrier} onReset={resetFilters} shown={filtered.length} total={ordered.length}/>
-      <div className="explore-priority-list" aria-label={strings.explore.title}>{filtered.map((item) => <PriorityRow key={item.name} locality={item} index={ordered.indexOf(item)} selected={selected?.name === item.name} onSelect={selectLocality}/>)}{!filtered.length && <p className="explore-empty">{filterBarrier ? strings.explore.noMatchingBarriers : strings.explore.noMatch}</p>}</div>
-      <LocalityStory locality={selected}/>
+      <div className="explore-priority-list" aria-label={strings.explore.title}>{filtered.map((item) => <PriorityRow key={item.name} locality={temporalByName.get(item.name) || item} index={ordered.indexOf(item)} selected={selected?.name === item.name} onSelect={() => selectLocality(item)} historical={isHistoricalWeek}/>)}{!filtered.length && <p className="explore-empty">{filterBarrier ? strings.explore.noMatchingBarriers : strings.explore.noMatch}</p>}</div>
+      <div ref={storyRef} className="explore-story-container">{storyLocality ? <LocalityStory
+        locality={storyLocality}
+        rank={ordered.findIndex((item) => item.name === selected.name) + 1}
+        total={ordered.length}
+        trend={selectedTrend}
+        selectedDate={selectedWeek}
+        latestDate={latestDate}
+        isHistorical={isHistoricalWeek}
+        resources={resources}
+        camps={camps}
+        includeDemo={includeDemo}
+        canPlan={plannerRole}
+        compared={selected ? compareLocalities.includes(selected.name) : false}
+        compareDisabled={compareLocalities.length >= 3}
+        onToggleCompare={toggleCompare}
+        onCopyLink={copyCurrentLink}
+        onClose={() => selectLocality(null)}
+        today={today}
+      /> : <div className="explore-placeholder"><MapPin size={24}/><p>{strings.explore.selectHint}</p></div>}</div>
     </aside>
+    {compareLocalities.length > 0 && <Link className="explore-compare-float" to={`/compare?${new URLSearchParams({ l: compareLocalities.join(','), demo: includeDemo ? '1' : '0' }).toString()}`}><GitCompareArrows size={16}/>{strings.explore.compareButton} ({compareLocalities.length})</Link>}
     {collapsed && <button type="button" className="explore-reopen-panel" onClick={() => setCollapsed(false)} aria-label={strings.explore.openPanel}><PanelRightOpen size={18}/></button>}
   </section>
 }

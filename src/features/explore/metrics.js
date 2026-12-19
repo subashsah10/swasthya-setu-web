@@ -50,9 +50,25 @@ export function formatMetricValue(metric, digits = 0) {
   return `${(metric.value * 100).toFixed(digits)}%`
 }
 
+export function unavailableMetric(layer) {
+  return {
+    available: false,
+    value: null,
+    fraction: null,
+    color: '#87939e',
+    unit: layer === 'travel' ? 'minutes' : 'percent',
+    label: strings.explore.historicalLayerUnavailable,
+    layer,
+    lowConfidence: false,
+  }
+}
+
 export function metricAccessibleLabel(locality, metric) {
   if (!metric?.available) return `${locality.name}, ${strings.explore.noDataForLayer}: ${metric?.label || strings.explore.layerLabel}`
   if (metric.unit === 'minutes') return `${locality.name}, ${Math.round(metric.value)} ${strings.explore.minutes}, ${metric.label}`
-  if (metric.layer === 'need') return `${locality.name}, ${Math.round(metric.value * 100)} ${strings.explore.percentWord} ${strings.explore.unmetNeedLabel}, ${String(locality.need?.band || strings.explore.noBand).toLowerCase()}, ${String(locality.need?.confidence || strings.explore.unknownConfidence).toLowerCase()} ${strings.explore.confidenceWord}`
+  if (metric.layer === 'need') {
+    const latestPrefix = locality.need?.latestSnapshotContext ? `${strings.explore.latestLabel.toLowerCase()} ` : ''
+    return `${locality.name}, ${Math.round(metric.value * 100)} ${strings.explore.percentWord} ${strings.explore.unmetNeedLabel}, ${latestPrefix}${String(locality.need?.band || strings.explore.noBand).toLowerCase()}, ${latestPrefix}${String(locality.need?.confidence || strings.explore.unknownConfidence).toLowerCase()} ${strings.explore.confidenceWord}`
+  }
   return `${locality.name}, ${Math.round(metric.value * 100)} ${strings.explore.percentWord} ${metric.label}`
 }
