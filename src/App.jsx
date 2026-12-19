@@ -10,6 +10,8 @@ const HomePage = lazy(() => import('./pages/HomePage.jsx'))
 const MapPage = lazy(() => import('./pages/MapPage.jsx'))
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage.jsx'))
 const SurveyPage = lazy(() => import('./pages/SurveyPage.jsx'))
+const ImpactPage = lazy(() => import('./pages/ImpactPage.jsx'))
+const UiKitPage = lazy(() => import('./pages/UiKitPage.jsx'))
 
 export default function App() {
   return (
@@ -24,6 +26,8 @@ export default function App() {
           <Route path="camps" element={<CampsPage />} />
           <Route path="survey" element={<SurveyPage />} />
           <Route path="admin" element={<AdminPage />} />
+          <Route path="impact" element={<ImpactPage />} />
+          {import.meta.env.DEV && <Route path="ui-kit" element={<UiKitPage />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

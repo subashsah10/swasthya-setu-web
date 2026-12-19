@@ -1,0 +1,41 @@
+.ui-button { min-height: 44px; border: 1px solid transparent; border-radius: var(--radius-md); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; font-weight: 700; }
+.ui-button-primary { background: var(--brand-500); color: var(--surface); }
+.ui-button-secondary { background: var(--brand-100); color: var(--brand-700); }
+.ui-button-outline { background: var(--surface); color: var(--text); border-color: var(--border); }
+.ui-button-text { background: transparent; color: var(--brand-600); }
+.ui-card { background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.ui-stat { display: grid; gap: 6px; padding: 16px; }
+.ui-stat span, .ui-stat small { color: var(--text-muted); }
+.ui-stat strong { color: var(--text); font-size: 24px; }
+.band-badge, .ui-chip { display: inline-flex; align-items: center; min-height: 28px; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 800; }
+.band-low { background: var(--brand-100); color: var(--low-text); }
+.band-moderate { background: #fff2c7; color: var(--moderate-text); }
+.band-high { background: #ffe1ca; color: var(--high-text); }
+.band-critical { background: #ffdfe2; color: var(--critical-text); }
+.ui-chip { border: 1px solid var(--border); color: var(--text-muted); background: var(--surface); }
+.ui-chip.is-selected { border-color: var(--brand-500); color: var(--brand-700); background: var(--brand-50); }
+.ui-segmented { display: inline-flex; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.ui-segmented button { min-width: 44px; min-height: 44px; border: 0; border-right: 1px solid var(--border); background: var(--surface); color: var(--text-muted); padding: 8px 12px; }
+.ui-segmented button:last-child { border-right: 0; }
+.ui-segmented button.is-active { background: var(--brand-50); color: var(--brand-700); font-weight: 800; }
+.ui-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.ui-tabs button { min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-muted); padding: 8px 14px; }
+.ui-tabs button[aria-selected='true'] { color: var(--brand-600); border-bottom-color: var(--brand-500); }
+.ui-skeleton { display: block; min-width: 40px; height: 18px; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-muted), var(--border), var(--surface-muted)); background-size: 200% 100%; animation: ui-shimmer 1.4s infinite; }
+@keyframes ui-shimmer { to { background-position: -200% 0; } }
+.ui-empty, .ui-error { min-height: 220px; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 32px; color: var(--text-muted); }
+.ui-empty h2, .ui-error h2 { color: var(--text); }
+.ui-empty-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--brand-50); color: var(--brand-600); }
+.toast-region { position: fixed; right: 20px; bottom: 20px; z-index: var(--z-overlay); display: grid; gap: 8px; }
+.ui-toast { min-width: 220px; padding: 12px 16px; border-radius: var(--radius-md); background: var(--text); color: var(--surface); box-shadow: var(--shadow-lg); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: var(--z-overlay); background: rgba(10, 25, 29, .5); display: flex; justify-content: flex-end; }
+.ui-sheet { width: min(440px, 100%); height: 100%; background: var(--surface); box-shadow: var(--shadow-lg); }
+.ui-sheet-header { min-height: 64px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding: 10px 16px; }
+.ui-sheet-header h2 { font-size: 18px; }
+.ui-sheet-body { padding: 16px; overflow: auto; }
+.ui-tooltip { position: relative; display: inline-flex; }
+.ui-tooltip-content { opacity: 0; pointer-events: none; position: absolute; z-index: 10; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: 240px; border-radius: var(--radius-sm); background: var(--text); color: var(--surface); padding: 8px 10px; font-size: 12px; }
+.ui-tooltip:hover .ui-tooltip-content, .ui-tooltip:focus .ui-tooltip-content { opacity: 1; }
+.ui-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--surface-muted); }
+.ui-progress span { display: block; height: 100%; background: var(--brand-500); }
+@media (max-width: 1023px) { .ui-sheet { width: 100%; height: auto; max-height: 85dvh; align-self: flex-end; border-radius: 16px 16px 0 0; } }
