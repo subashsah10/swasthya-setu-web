@@ -1,0 +1,14 @@
+# SwasthyaSetu web rules
+- This is an upgrade of the existing React 19 + Vite + Tailwind + React Router app. Never start a new project. Keep routes /survey /map /dashboard /compare /camps /resources /admin, the login flow (localStorage key swasthya-setu-auth) and existing API functions.
+- New dependencies allowed: @tanstack/react-query, lucide-react. Dev only: vitest, @testing-library/react, @testing-library/jest-dom, jsdom. Anything else: ask first.
+- Start every task by printing the current structure of the files you will change and a numbered plan, then STOP and wait for me to reply OK.
+- Finish every task with: npm run lint, npm run test (once it exists), npm run build, all passing; then git add only the files you changed, commit on the current branch, and show git diff --stat. Never push. Never merge.
+- API rates are fractions from 0 to 1; show percentages. Change after a camp = (afterRate - beforeRate) * 100 percentage points, computed in the app; negative means unmet need fell. Always show the caution text. Never write 'proved' or 'caused'.
+- When need.status is not OK hide the rates and show 'Not enough responses yet'. Never show a number the data does not support.
+- need.avgTravelMinutes is 'Average reported travel time'; context.avgTravelMinutes is 'Typical travel (from answer bands)'. Never merge them. Round minutes to whole numbers.
+- DISTANCE_TRANSPORT is shown as 'Distance/transport (older reports)'. Unknown enum values show as raw text, never crash.
+- DEFAULT_INCLUDE_DEMO lives in src/config.js. Whenever demo data may be shown, show a visible 'Demo data' chip.
+- Every network section has skeleton, error with Retry and empty states. After 5 seconds pending show 'Server is waking up, this can take up to a minute'. A 401 on an authenticated call clears the session.
+- Accessibility: colour is never the only signal; full keyboard support; visible focus; touch targets at least 44px; respect prefers-reduced-motion.
+- Put new user-facing strings in src/strings.js (English now, ready for Kannada and Hindi). Do not machine-translate health wording.
+- Keep pages small; lazy-load heavy routes; no code duplication of formatting helpers.
