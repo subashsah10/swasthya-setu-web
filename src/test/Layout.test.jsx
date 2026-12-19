@@ -3,6 +3,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import Layout from '../components/Layout.jsx'
 import { AuthContext } from '../context/AuthContext.js'
+import { DemoProvider } from '../context/DemoProvider.jsx'
 
 function renderLayout(role) {
   const auth = {
@@ -14,9 +15,11 @@ function renderLayout(role) {
   }
   return render(
     <MemoryRouter initialEntries={['/map']}>
-      <AuthContext.Provider value={auth}>
-        <Routes><Route element={<Layout />}><Route path="/map" element={<h1>Explore</h1>} /></Route></Routes>
-      </AuthContext.Provider>
+      <DemoProvider>
+        <AuthContext.Provider value={auth}>
+          <Routes><Route element={<Layout />}><Route path="/map" element={<h1>Explore</h1>} /></Route></Routes>
+        </AuthContext.Provider>
+      </DemoProvider>
     </MemoryRouter>,
   )
 }

@@ -3,6 +3,7 @@ export const strings = {
   signIn: 'NGO / Admin Login',
   demoData: 'Demo data',
   includeDemoData: 'Include demo data',
+  wakingUp: 'Server is waking up, this can take up to a minute',
   impact: {
     title: 'Community Impact',
     emptyTitle: 'No impact updates yet',
