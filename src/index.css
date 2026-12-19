@@ -193,6 +193,22 @@ h1, h2, h3, h4 { color: var(--slate-900); margin: 0; line-height: 1.2; }
 .privacy-banner strong { font-size: 13px; }
 .privacy-banner p { margin-top: 4px; color: #53766f; font-size: 11px; line-height: 1.6; }
 .privacy-shield { color: #56a58f; margin-left: auto; flex: 0 0 auto; }
+.survey-progress-heading { min-height: 50px; }
+.survey-progress-ring { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--brand-500) var(--survey-progress), #dfe8eb 0); color: var(--brand-700); }
+.survey-progress-ring > span { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); font-size: 10px; font-weight: 800; }
+.survey-option-icon { flex: 0 0 auto; color: var(--brand-600); }
+.survey-question-panel { animation: survey-question-in 220ms ease-out both; }
+.survey-draft-note { margin: 0; color: var(--text-muted); font-size: 11px; }
+.admin-tools-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.admin-tool-card { display: grid; align-content: start; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); padding: 18px; }
+.admin-tool-card h2 { margin: 0; color: var(--text); font-size: 18px; }
+.admin-tool-card p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+.admin-tool-card label { display: grid; gap: 5px; color: var(--text-muted); font-size: 12px; font-weight: 700; }
+.admin-tool-card input { min-height: 42px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 8px 10px; font: inherit; }
+.admin-tool-localities { grid-column: 1/-1; }
+.admin-tool-localities > div:first-child { display: flex; align-items: center; gap: 10px; }
+@keyframes survey-question-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .survey-question-panel { animation: none; } }
 .home-hero { background: linear-gradient(115deg, var(--brand-50), var(--surface) 58%, var(--surface-muted)); }
 .home-hero .hero-copy h1 { color: var(--text); }
 .home-hero .hero-title-sub, .home-hero .hero-description { color: var(--text-muted); }
@@ -500,6 +516,8 @@ h1, h2, h3, h4 { color: var(--slate-900); margin: 0; line-height: 1.2; }
   .privacy-banner { padding: 13px; gap: 10px; align-items: flex-start; }
   .privacy-shield { display: none; }
   .privacy-banner p { font-size: 10px; }
+  .admin-tools-grid { grid-template-columns: 1fr; }
+  .admin-tool-localities { grid-column: auto; }
   .home-constellation-card { min-height: 350px; padding: 12px; }
   .home-constellation { min-height: 280px; }
   .home-focus-card, .home-impact-teaser article { align-items: stretch; flex-direction: column; padding: 16px; }

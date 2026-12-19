@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { Activity, ClipboardList, FileClock, MapPinned, Plus, Settings2, ShieldAlert, Users, X } from 'lucide-react'
 import { apiRequest, unwrapCollection } from '../api/client.js'
 import { useAuth } from '../context/useAuth.js'
+import { useDemo } from '../context/DemoContext.js'
+import { useLocalities } from '../hooks/useData.js'
+import { validatePasswordChange } from '../features/operationsModel.js'
+import { useToast } from '../ui/useToast.js'
+import { strings } from '../strings.js'
+import { DemoChip } from '../ui/DemoChip.jsx'
 
 const adminTabs = [
   { id: 'surveys', label: 'Surveys & Moderation', icon: ClipboardList, endpoint: '/api/admin/surveys' },
@@ -10,6 +16,7 @@ const adminTabs = [
   { id: 'users', label: 'Users & Roles', icon: Users, endpoint: '/api/admin/users' },
   { id: 'config', label: 'CHGS Config & Demo Mode', icon: Settings2, endpoint: '/api/admin/chgs-config' },
   { id: 'audit', label: 'Audit Logs', icon: FileClock, endpoint: '/api/admin/audit-logs' },
+  { id: 'tools', label: 'System tools', icon: Settings2, endpoint: null },
 ]
 
 const blankResource = { name: '', category: '', locality: '', address: '', latitude: '', longitude: '', contactInfo: '', website: '', operatingHours: '', verified: false, lastVerifiedDate: '', active: true }
@@ -254,8 +261,45 @@ function AuditTab({ records }) {
   return records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody>{records.map((log) => <tr key={log.id}><td>{log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}</td><td>{log.actorEmail || '—'}</td><td><span className="admin-status-chip">{log.actorRole || '—'}</span></td><td><strong>{log.action || '—'}</strong></td><td>{log.targetEntity || '—'}{log.targetId && <small>#{log.targetId}</small>}</td><td className="audit-details">{log.details || '—'}</td></tr>)}</tbody></table></div> : <TableEmpty>No audit events are available.</TableEmpty>
 }
 
+function AdminTools({ onAction }) {
+  const { includeDemo } = useDemo()
+  const localitiesQuery = useLocalities(includeDemo)
+  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordBusy, setPasswordBusy] = useState(false)
+
+  async function resetDemo() {
+    if (!window.confirm(strings.adminTools.resetConfirm)) return
+    if (await onAction(() => apiRequest('/api/admin/demo/reset', { method: 'POST' }), strings.adminTools.resetSuccess)) await localitiesQuery.refetch()
+  }
+
+  async function backfill() {
+    if (!window.confirm(strings.adminTools.backfillConfirm)) return
+    if (await onAction(() => apiRequest('/api/v2/admin/snapshots/backfill?weeks=12', { method: 'POST' }), strings.adminTools.backfillSuccess)) await localitiesQuery.refetch()
+  }
+
+  async function changePassword(event) {
+    event.preventDefault()
+    const validation = validatePasswordChange(passwords)
+    if (validation) { setPasswordError(validation); return }
+    setPasswordError('')
+    setPasswordBusy(true)
+    const success = await onAction(() => apiRequest('/api/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: passwords.currentPassword, newPassword: passwords.newPassword }) }), strings.adminTools.passwordSuccess)
+    if (success) setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' })
+    setPasswordBusy(false)
+  }
+
+  return <div className="admin-tools-grid">
+    <article className="admin-tool-card"><span className="eyebrow">{strings.adminTools.demoTitle}</span><h2>{strings.adminTools.demoTitle}</h2><p>{strings.adminTools.demoDescription}</p><button type="button" className="button button-outline" onClick={resetDemo}>{strings.adminTools.reset}</button></article>
+    <article className="admin-tool-card"><span className="eyebrow">{strings.adminTools.backfillTitle}</span><h2>{strings.adminTools.backfillTitle}</h2><p>{strings.adminTools.backfillDescription}</p><button type="button" className="button button-outline" onClick={backfill}>{strings.adminTools.backfill}</button></article>
+    <form className="admin-tool-card" onSubmit={changePassword}><span className="eyebrow">{strings.adminTools.passwordTitle}</span><h2>{strings.adminTools.passwordTitle}</h2><label>{strings.adminTools.currentPassword}<input type="password" autoComplete="current-password" value={passwords.currentPassword} onChange={(event) => setPasswords((current) => ({ ...current, currentPassword: event.target.value }))} required/></label><label>{strings.adminTools.newPassword}<input type="password" autoComplete="new-password" minLength={12} value={passwords.newPassword} onChange={(event) => setPasswords((current) => ({ ...current, newPassword: event.target.value }))} required/></label><label>{strings.adminTools.confirmPassword}<input type="password" autoComplete="new-password" minLength={12} value={passwords.confirmPassword} onChange={(event) => setPasswords((current) => ({ ...current, confirmPassword: event.target.value }))} required/></label>{passwordError && <p className="form-error" role="alert">{passwordError}</p>}<button className="button button-primary" type="submit" disabled={passwordBusy}>{strings.adminTools.updatePassword}</button></form>
+    <section className="admin-tool-card admin-tool-localities"><div><span className="eyebrow">{strings.adminTools.localityTitle}</span><h2>{strings.adminTools.localityTitle}</h2>{includeDemo && <DemoChip/>}</div>{localitiesQuery.isPending ? <div className="loading-panel" role="status">{strings.compare.loading}</div> : localitiesQuery.isError ? <div className="inline-alert" role="alert">{strings.adminTools.loadError} <button type="button" onClick={() => localitiesQuery.refetch()}>{strings.retry}</button></div> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>{strings.explore.title}</th><th>{strings.adminTools.population}</th><th>{strings.adminTools.catchmentRadius}</th></tr></thead><tbody>{localitiesQuery.data.map((item) => <tr key={item.name}><td>{item.name}</td><td>{item.population?.toLocaleString() ?? strings.adminTools.noValue}</td><td>{item.catchmentRadiusKm == null ? strings.adminTools.noValue : `${item.catchmentRadiusKm} ${strings.adminTools.kilometers}`}</td></tr>)}</tbody></table></div>}</section>
+  </div>
+}
+
 export default function AdminPage() {
   const { user, openLoginModal } = useAuth()
+  const showToast = useToast()
   const [activeTab, setActiveTab] = useState('surveys')
   const [records, setRecords] = useState([])
   const [config, setConfig] = useState(null)
@@ -269,6 +313,7 @@ export default function AdminPage() {
     if (!isAdmin) return undefined
     const controller = new AbortController()
     const endpoint = adminTabs.find((tab) => tab.id === activeTab)?.endpoint
+    if (!endpoint) return undefined
     apiRequest(endpoint, { signal: controller.signal }).then((response) => {
       if (activeTab === 'config') setConfig(response)
       else setRecords(unwrapCollection(response))
@@ -284,11 +329,13 @@ export default function AdminPage() {
     try {
       await task()
       setNotice(successMessage)
-      setLoading(true)
+      showToast(successMessage)
+      setLoading(activeTab !== 'tools')
       setRefreshKey((key) => key + 1)
       return true
     } catch (requestError) {
       setError(requestError.message || 'The requested action could not be completed.')
+      showToast(requestError.message || 'The requested action could not be completed.')
       return false
     }
   }
@@ -302,7 +349,7 @@ export default function AdminPage() {
   return <section className="page-shell page-section admin-page">
     <header className="page-heading admin-page-heading"><span className="eyebrow">Protected workspace · Administrator</span><h1>Admin Command Center</h1><p>Moderate submissions, manage services and users, configure CHGS, and review system activity.</p></header>
     <div className="admin-account-banner"><span className="admin-user-avatar">{(user.organizationName || 'A').slice(0, 1).toUpperCase()}</span><span><strong>{user.organizationName}</strong><small>{user.email} · ADMIN</small></span><span className="verified-tag admin-session-tag">Admin session</span></div>
-    <div className="admin-tabs" role="tablist" aria-label="Administrator sections">{adminTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => { setNotice(''); setError(''); if (activeTab === id) { setLoading(true); setRefreshKey((key) => key + 1) } else { setLoading(true); setActiveTab(id) } }}><Icon size={16} />{label}</button>)}</div>
+      <div className="admin-tabs" role="tablist" aria-label="Administrator sections">{adminTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => { setNotice(''); setError(''); if (activeTab === id) { setLoading(id !== 'tools'); setRefreshKey((key) => key + 1) } else { setLoading(id !== 'tools'); setActiveTab(id) } }}><Icon size={16} />{label}</button>)}</div>
     <AdminFeedback error={error} notice={notice} />
     <section className="admin-tab-panel" role="tabpanel" aria-label={adminTabs.find((tab) => tab.id === activeTab)?.label}>
       {loading ? <div className="loading-panel" role="status">Loading protected administrator data…</div> : <>
@@ -312,6 +359,7 @@ export default function AdminPage() {
         {activeTab === 'users' && <UsersTab records={records} onAction={performAction} />}
         {activeTab === 'config' && <ConfigTab config={config} onAction={performAction} />}
         {activeTab === 'audit' && <AuditTab records={records} />}
+        {activeTab === 'tools' && <AdminTools onAction={performAction} />}
       </>}
     </section>
     <p className="admin-footnote">All management actions are sent to the backend and recorded in the system audit log.</p>
