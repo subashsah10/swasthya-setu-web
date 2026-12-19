@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownRight, ArrowRight, BarChart3, HeartHandshake, MapPinned, ShieldCheck, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { getSummary } from '../api/client.js'
+import { getV2ImpactFeed, getV2Summary } from '../api/client.js'
 
 const workflow = [
   ['01', 'Anonymous Survey', 'Community members share access barriers without submitting identifying information.'],
@@ -16,28 +16,64 @@ const innovations = [
   { icon: HeartHandshake, title: 'Need-to-Resource Recommendation', text: 'Connect community-reported support needs with verified resources, without promising care that is not available.' },
 ]
 
+function formatRate(rate) {
+  return typeof rate === 'number' && Number.isFinite(rate) ? `${(rate * 100).toFixed(1)}%` : 'Not available'
+}
+
+function formatDelta(delta) {
+  if (typeof delta !== 'number' || !Number.isFinite(delta)) return 'Not available'
+  const percentagePoints = delta * 100
+  return `${percentagePoints > 0 ? '+' : ''}${percentagePoints.toFixed(1)} percentage points`
+}
+
+function displayStatus(status) {
+  return status ? status.replaceAll('_', ' ') : 'Status unavailable'
+}
+
 export default function HomePage() {
   const [summary, setSummary] = useState(null)
   const [summaryState, setSummaryState] = useState('loading')
+  const [impactFeed, setImpactFeed] = useState([])
+  const [impactFeedState, setImpactFeedState] = useState('loading')
+  const [includeDemo, setIncludeDemo] = useState(false)
 
   useEffect(() => {
-    const controller = new AbortController()
-    getSummary({ signal: controller.signal }).then((data) => {
+    let active = true
+    getV2Summary({ includeDemo }).then((data) => {
+      if (!active) return
       setSummary(data)
       setSummaryState('ready')
-    }).catch((error) => {
-      if (error.name !== 'AbortError') setSummaryState('error')
+    }).catch(() => {
+      if (active) setSummaryState('error')
     })
-    return () => controller.abort()
-  }, [])
+    return () => { active = false }
+  }, [includeDemo])
 
-  const totalSubmissions = summary?.totals?.approvedReports ?? summary?.totals?.reports
+  useEffect(() => {
+    let active = true
+    getV2ImpactFeed({ includeDemo }).then((items) => {
+      if (!active) return
+      setImpactFeed(items)
+      setImpactFeedState('ready')
+    }).catch(() => {
+      if (active) setImpactFeedState('error')
+    })
+    return () => { active = false }
+  }, [includeDemo])
+
   const stats = [
-    { label: 'Total valid submissions', value: totalSubmissions },
+    { label: 'Survey responses', value: summary?.responseCount?.toLocaleString() },
     { label: 'Localities mapped', value: summary?.localityCount },
-    { label: 'Verified resources', value: summary?.verifiedResourceCount },
-    { label: 'Top reported concern', value: summary?.topConcern },
+    { label: 'City-wide unmet need', value: formatRate(summary?.cityWideRate) },
+    { label: 'Top barrier', value: summary?.topBarrier || 'No reports yet' },
+    { label: 'Insufficient-data localities', value: summary?.insufficientDataLocalities },
   ]
+
+  function changeDemoData(event) {
+    setIncludeDemo(event.target.checked)
+    setSummaryState('loading')
+    setImpactFeedState('loading')
+  }
 
   return (
     <>
@@ -73,6 +109,13 @@ export default function HomePage() {
       </section>
 
       <section className="stats-section" aria-label="Live platform summary">
+        <div className="stats-strip-heading page-shell">
+          <span className="eyebrow">Live community summary</span>
+          <label className="summary-demo-toggle">
+            <input type="checkbox" checked={includeDemo} onChange={changeDemoData} />
+            <span>Include demo data</span>
+          </label>
+        </div>
         <div className="page-shell stats-grid">
           {stats.map((stat) => (
             <div className="stat-item" key={stat.label}>
@@ -84,6 +127,36 @@ export default function HomePage() {
           ))}
           {summaryState === 'error' && <p className="stats-message" role="status">Live summary is temporarily unavailable. Please try again later.</p>}
         </div>
+      </section>
+
+      <section className="section-block page-shell impact-feed-section">
+        <div className="section-heading">
+          <span className="eyebrow">Community outcomes</span>
+          <h2>Recent Community Impact</h2>
+          <p>Observed changes in locality-level unmet-need rates after completed camps. These associations do not prove causation.</p>
+        </div>
+        {impactFeedState === 'loading' ? <div className="loading-panel" role="status">Loading recent community impact…</div> :
+          impactFeedState === 'error' ? <div className="inline-alert" role="alert">Recent community impact is temporarily unavailable.</div> :
+            impactFeed.length ? (
+              <div className="impact-feed-grid">
+                {impactFeed.map((item) => (
+                  <article className="impact-card" key={item.campId}>
+                    <div className="impact-card-heading">
+                      <div><h3>{item.title}</h3><span>{item.locality}{item.campDate ? ` · ${item.campDate}` : ''}</span></div>
+                      <span className="impact-status">{displayStatus(item.impactStatus)}</span>
+                    </div>
+                    <div className="impact-card-stats">
+                      <div><span>Attendees</span><strong>{item.attendees ?? '—'}</strong></div>
+                      <div><span>Referrals</span><strong>{item.referrals ?? '—'}</strong></div>
+                      <div><span>Before</span><strong>{formatRate(item.beforeRate)}</strong></div>
+                      <div><span>After</span><strong>{formatRate(item.afterRate)}</strong></div>
+                    </div>
+                    <p className="impact-delta">Change: {formatDelta(item.delta)}</p>
+                    {item.caution && <div className="impact-caution"><span>Caution</span><p>{item.caution}</p></div>}
+                  </article>
+                ))}
+              </div>
+            ) : <div className="empty-panel impact-empty"><h3>No completed camp outcomes yet</h3><p>Community impact will appear here when eligible before-and-after snapshots are available.</p></div>}
       </section>
 
       <section className="section-block page-shell">

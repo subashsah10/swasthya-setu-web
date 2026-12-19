@@ -112,3 +112,61 @@ export async function submitLegacySurvey(payload, options = {}) {
 export async function getSummary(options = {}) {
   return apiRequest('/api/analytics/summary', options)
 }
+
+export async function getV2Summary({ includeDemo = false } = {}) {
+  const query = queryString({ includeDemo })
+  return apiRequest(`/api/v2/analytics/summary${query}`, { skipAuth: true })
+}
+
+export async function getV2Localities({ includeDemo = false } = {}) {
+  const query = queryString({ includeDemo })
+  const response = await apiRequest(`/api/v2/analytics/localities${query}`, { skipAuth: true })
+  return unwrapCollection(response)
+}
+
+export async function getV2LocalityDetail(name, { includeDemo = false } = {}) {
+  const query = queryString({ includeDemo })
+  return apiRequest(`/api/v2/analytics/localities/${encodeURIComponent(name)}${query}`, { skipAuth: true })
+}
+
+export async function getV2LocalityTrend(name, { weeks = 12, includeDemo = false } = {}) {
+  const query = queryString({ weeks, includeDemo })
+  return apiRequest(`/api/v2/analytics/localities/${encodeURIComponent(name)}/trend${query}`, { skipAuth: true })
+}
+
+export async function getV2Compare(localities, { includeDemo = false } = {}) {
+  const query = queryString({
+    localities: Array.isArray(localities) ? localities.join(',') : localities,
+    includeDemo,
+  })
+  const response = await apiRequest(`/api/v2/analytics/compare${query}`, { skipAuth: true })
+  return unwrapCollection(response)
+}
+
+export async function getV2ImpactFeed({ includeDemo = false } = {}) {
+  const query = queryString({ includeDemo })
+  const response = await apiRequest(`/api/v2/public/impact-feed${query}`, { skipAuth: true })
+  return unwrapCollection(response)
+}
+
+export async function getCampRecommendations({ campsAvailable, includeDemo = false }) {
+  return apiRequest('/api/v2/camps/recommendations', {
+    method: 'POST',
+    body: JSON.stringify({ campsAvailable, includeDemo }),
+  })
+}
+
+export async function submitCampOutcome(campId, payload) {
+  return apiRequest(`/api/v2/camps/${encodeURIComponent(campId)}/outcome`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getCampOutcome(campId) {
+  return apiRequest(`/api/v2/camps/${encodeURIComponent(campId)}/outcome`)
+}
+
+export async function getCampImpact(campId) {
+  return apiRequest(`/api/v2/camps/${encodeURIComponent(campId)}/impact`)
+}
