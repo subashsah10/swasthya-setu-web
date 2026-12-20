@@ -38,4 +38,8 @@
 .ui-tooltip:hover .ui-tooltip-content, .ui-tooltip:focus .ui-tooltip-content { opacity: 1; }
 .ui-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--surface-muted); }
 .ui-progress span { display: block; height: 100%; background: var(--brand-500); }
+.error-boundary-page { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--surface); color: var(--text); }
+.error-boundary-card { width: min(100%, 520px); display: grid; justify-items: start; gap: 14px; padding: clamp(24px, 5vw, 44px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--shadow-sm); }
+.error-boundary-card h1, .not-found-page h1 { color: var(--text); }
+.error-boundary-card p, .not-found-page p { color: var(--text-muted); line-height: 1.6; }
 @media (max-width: 1023px) { .ui-sheet { width: 100%; height: auto; max-height: 85dvh; align-self: flex-end; border-radius: 16px 16px 0 0; } }

@@ -1,5 +1,14 @@
 export const strings = {
   appName: 'SwasthyaSetu',
+  errors: {
+    eyebrow: 'Something went wrong',
+    title: 'This page hit a problem',
+    description: 'Try loading the page again. Your saved information is still here.',
+    retry: 'Try again',
+    notFoundTitle: 'Page not found',
+    notFoundDescription: 'That address does not match a page in SwasthyaSetu.',
+    home: 'Go to home',
+  },
   signIn: 'NGO / Admin Login',
   demoData: 'Demo data',
   includeDemoData: 'Include demo data',

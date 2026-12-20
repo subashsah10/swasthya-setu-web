@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Activity, ArrowRight, BarChart3, Check, Clipboard, Compass, HeartHandshake, HeartPulse, LayoutGrid, Moon, Sun, Users, X } from 'lucide-react'
 import { useDemo } from '../context/DemoContext.js'
@@ -8,6 +8,7 @@ import { copyShareableView } from '../features/shareableState.js'
 import { filterPaletteCommands } from '../features/paletteModel.js'
 import { strings } from '../strings.js'
 import './command-palette.css'
+import { useFocusTrap } from '../hooks/useFocusTrap.js'
 
 const routeCommands = [
   ['home', '/', HeartPulse], ['explore', '/map', Compass], ['survey', '/survey', Activity],
@@ -75,22 +76,14 @@ export default function CommandPalette({ open, onClose, user, theme, onToggleThe
   const localitiesQuery = useLocalities(includeDemo)
   const localities = localitiesQuery.data || EMPTY_LOCALITIES
   const inputRef = useRef(null)
-  const previousFocus = useRef(null)
+  const dialogRef = useRef(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const layerLabels = strings.palette.layers
   const items = useMemo(() => commandItems({ localities, user, layerLabels, includeDemo, theme, current: location, onClose, onToggleDemo: setIncludeDemo, onToggleTheme, navigate, toast: onToast }), [includeDemo, layerLabels, localities, location, navigate, onClose, onToggleTheme, onToast, setIncludeDemo, theme, user])
   const filtered = useMemo(() => filterPaletteCommands(items, query), [items, query])
 
-  useEffect(() => {
-    if (!open) return undefined
-    previousFocus.current = document.activeElement
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 0)
-    return () => {
-      window.clearTimeout(timer)
-      previousFocus.current?.focus?.()
-    }
-  }, [open])
+  useFocusTrap(dialogRef, open)
 
   if (!open) return null
 
@@ -99,16 +92,10 @@ export default function CommandPalette({ open, onClose, user, theme, onToggleThe
     if (event.key === 'ArrowDown') { event.preventDefault(); setSelected((index) => filtered.length ? (index + 1) % filtered.length : 0) }
     if (event.key === 'ArrowUp') { event.preventDefault(); setSelected((index) => filtered.length ? (index - 1 + filtered.length) % filtered.length : 0) }
     if (event.key === 'Enter' && filtered[selected]) { event.preventDefault(); filtered[selected].run() }
-    if (event.key === 'Tab') {
-      const focusable = [...event.currentTarget.querySelectorAll('input,button:not([disabled])')]
-      const first = focusable[0], last = focusable.at(-1)
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
-    }
   }
 
   return <div className="command-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <section className="command-dialog" role="dialog" aria-modal="true" aria-labelledby="command-title" onKeyDown={onKeyDown}>
+    <section className="command-dialog" role="dialog" aria-modal="true" aria-labelledby="command-title" onKeyDown={onKeyDown} ref={dialogRef} tabIndex={-1}>
       <h2 className="sr-only" id="command-title">{strings.palette.title}</h2>
       <div className="command-input-wrap"><Activity size={19}/><input ref={inputRef} role="combobox" aria-expanded="true" aria-controls="command-list" aria-activedescendant={filtered[selected] ? `command-${filtered[selected].id}` : undefined} aria-autocomplete="list" aria-label={strings.palette.searchLabel} placeholder={strings.palette.placeholder} value={query} onChange={(event) => { setQuery(event.target.value); setSelected(0) }}/><kbd>ESC</kbd><button type="button" className="command-close" onClick={onClose} aria-label={strings.palette.close}><X size={18}/></button></div>
       <div className="command-options" id="command-list" role="listbox" aria-label={strings.palette.results}>

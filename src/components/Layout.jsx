@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   BarChart3, Compass, HeartHandshake, HeartPulse, LayoutGrid, LogOut,
@@ -11,6 +11,7 @@ import { strings } from '../strings.js'
 import { Sheet } from '../ui/Sheet.jsx'
 import CommandPalette from '../ui/CommandPalette.jsx'
 import { useToast } from '../ui/useToast.js'
+import { useFocusTrap } from '../hooks/useFocusTrap.js'
 
 function LoginModal({ onClose }) {
   const { login } = useAuth()
@@ -18,6 +19,8 @@ function LoginModal({ onClose }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const dialogRef = useRef(null)
+  useFocusTrap(dialogRef, true)
 
   useEffect(() => {
     function closeOnEscape(event) { if (event.key === 'Escape') onClose() }
@@ -36,7 +39,7 @@ function LoginModal({ onClose }) {
 
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
+      <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title" ref={dialogRef} tabIndex={-1}>
         <button className="icon-button modal-close" type="button" onClick={onClose} aria-label="Close sign in"><X size={20} /></button>
         <span className="eyebrow">Secure access</span>
         <h2 id="login-title">Sign in to SwasthyaSetu</h2>
