@@ -380,7 +380,7 @@ export default function SurveyPage() {
   return (
     <section className="page-shell page-section survey-page">
       <header className="page-heading">
-        <span className="eyebrow">Community voice · Anonymous survey</span>
+        <span className="eyebrow">Community voice · Privacy and data</span>
         <h1>Tell us about healthcare access in your area</h1>
       </header>
 
@@ -388,7 +388,8 @@ export default function SurveyPage() {
         <span className="privacy-icon"><EyeOff size={21} /></span>
         <div>
           <strong>Your privacy matters</strong>
-          <p>Your responses are anonymous. Please do not include personal or identifying details.</p>
+          <p>{strings.survey.privacyNote}</p>
+          <p>{strings.survey.privacyContact}</p>
         </div>
         <ShieldCheck className="privacy-shield" size={23} />
       </div>

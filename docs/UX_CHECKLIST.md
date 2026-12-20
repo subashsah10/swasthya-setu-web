@@ -12,4 +12,5 @@
 - [ ] Print the locality brief and the camp plan.
 - [ ] Environment: VITE_API_BASE_URL and VITE_CARTO_API_KEY set for Production and Preview; backend CORS includes the production address; the CARTO key is restricted to the production domain.
 - [ ] Demo default turned off only when at least 20 real responses exist per displayed locality.
+- [ ] A knowledgeable reviewer has checked the privacy note, including indefinite retention, administrator deletion, and the contact email.
 - [ ] Rollback known: Vercel Instant Rollback.

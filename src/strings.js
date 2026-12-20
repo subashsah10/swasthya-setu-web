@@ -332,6 +332,8 @@ export const strings = {
   survey: {
     draftSaved: 'Draft saved on this device.',
     areaLink: 'See how your area is doing',
+    privacyNote: 'The survey does not ask for names, phone numbers or street addresses. Please do not include them in free text. Responses are stored indefinitely; only a project administrator can delete them.',
+    privacyContact: 'Privacy contact: sah857966@gmail.com',
   },
   operations: {
     eyebrow: 'NGO workspace', title: 'Operations', description: 'Review community reports, follow up on rising needs and export locality briefs.',
@@ -389,7 +391,7 @@ export const strings = {
     communityOutcome: 'Community outcomes', youSaidWeDid: 'You said, we did', seeImpact: 'See the impact timeline',
     toolkitEyebrow: 'A practical planning toolkit', toolkitTitle: 'Community insight for local action',
     toolkitDescription: 'Purpose-built to make reported needs easier to understand and act on responsibly.', explorePlatform: 'Explore the platform',
-    privacyTitle: 'Anonymous by design', privacyText: 'The survey does not ask for names, phone numbers or street addresses. Community summaries are shown with response counts and uncertainty.',
+    privacyTitle: 'Privacy and data', privacyText: 'The survey does not ask for names, phone numbers or street addresses. Please do not include them in free text. Responses are stored indefinitely; only a project administrator can delete them. Privacy contact: sah857966@gmail.com. Community summaries are shown with response counts and uncertainty.',
     tourInsufficient: 'Present mode needs at least one locality with enough responses to show a supported estimate.',
     tourOverview: 'The map shows {count} localities. Use its filters and layers to explore the available community reports.',
     tourLocality: '{name} has the highest reported unmet need in this view at {rate}. This is an estimate from community responses.',
