@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   BarChart3, Compass, HeartHandshake, HeartPulse, LayoutGrid, LogOut,
@@ -9,6 +9,8 @@ import { useDemo } from '../context/DemoContext.js'
 import { DemoChip } from '../ui/DemoChip.jsx'
 import { strings } from '../strings.js'
 import { Sheet } from '../ui/Sheet.jsx'
+import CommandPalette from '../ui/CommandPalette.jsx'
+import { useToast } from '../ui/useToast.js'
 
 function LoginModal({ onClose }) {
   const { login } = useAuth()
@@ -50,28 +52,41 @@ function LoginModal({ onClose }) {
   )
 }
 
-function ThemeToggle() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('swasthya-theme') || 'light')
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    localStorage.setItem('swasthya-theme', next)
-    setTheme(next)
-  }
-  return <button type="button" className="icon-button" onClick={toggleTheme} aria-label={theme === 'dark' ? strings.theme.light : strings.theme.dark}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
+function ThemeToggle({ theme, onToggle }) {
+  return <button type="button" className="icon-button" onClick={onToggle} aria-label={theme === 'dark' ? strings.theme.light : strings.theme.dark}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
 }
 
 export default function Layout() {
   const { user, logout, loginModalOpen, openLoginModal, closeLoginModal } = useAuth()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [theme, setTheme] = useState(() => localStorage.getItem('swasthya-theme') || 'light')
   const location = useLocation()
   const { includeDemo, setIncludeDemo } = useDemo()
+  const showToast = useToast()
 
   useEffect(() => {
     const saved = localStorage.getItem('swasthya-theme')
     if (saved) document.documentElement.dataset.theme = saved
+  }, [])
+
+  useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  const toggleTheme = useCallback(() => {
+    setTheme((current) => {
+      const next = current === 'dark' ? 'light' : 'dark'
+      localStorage.setItem('swasthya-theme', next)
+      return next
+    })
+  }, [])
+  useEffect(() => {
+    function openPalette(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setPaletteOpen(true)
+      }
+    }
+    window.addEventListener('keydown', openPalette)
+    return () => window.removeEventListener('keydown', openPalette)
   }, [])
 
   const primary = [
@@ -116,11 +131,11 @@ export default function Layout() {
       <div className="app-workspace">
         <header className="top-bar" aria-label="Application header">
           <Link className="mobile-brand" to="/" aria-label="SwasthyaSetu home"><HeartPulse size={22} /><strong>SwasthyaSetu</strong></Link>
-          <button type="button" className="icon-button desktop-search" aria-label="Search" title="Command search (coming soon)"><Search size={19} /></button>
+          <button type="button" className="icon-button command-search" aria-label={strings.palette.open} title={strings.palette.shortcut} onClick={() => setPaletteOpen(true)}><Search size={19} /></button>
           <div className="top-bar-actions">
             <label className="demo-switch"><input type="checkbox" checked={includeDemo} onChange={(event) => setIncludeDemo(event.target.checked)} /><span>{strings.includeDemoData}</span></label>
             {includeDemo && <DemoChip />}
-            <ThemeToggle />
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <button type="button" className="top-login" onClick={user ? logout : openLoginModal}>{user ? 'Logout' : strings.signIn}</button>
           </div>
         </header>
@@ -140,6 +155,7 @@ export default function Layout() {
         </nav>
       </Sheet>
       {loginModalOpen && <LoginModal onClose={closeLoginModal} />}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} user={user} theme={theme} onToggleTheme={toggleTheme} onToast={showToast} />
     </div>
   )
 }

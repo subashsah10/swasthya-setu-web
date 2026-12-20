@@ -10,6 +10,7 @@
 .rail-account-button { width: 100%; }
 .top-bar { position: sticky; top: 0; z-index: var(--z-header); height: 64px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px); padding: 0 20px; }
 .top-bar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.command-search { margin-left: auto; }
 .mobile-brand { display: none; align-items: center; gap: 8px; color: var(--text); }
 .demo-switch { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: 12px; cursor: pointer; }
 .demo-switch input { width: 18px; height: 18px; accent-color: var(--brand-500); }
@@ -36,6 +37,7 @@
   .top-bar { height: 56px; padding: 0 12px; }
   .mobile-brand { display: inline-flex; }
   .desktop-search { display: none; }
+  .command-search { display: grid; }
   .workspace-main { height: calc(100dvh - 56px - 64px); padding-bottom: 0; }
   .workspace-main.home-main { height: auto; }
   .workspace-panel { margin: 8px; }

@@ -447,4 +447,14 @@ export const strings = {
     light: 'Use light theme',
     dark: 'Use dark theme',
   },
+  palette: {
+    title: 'Command palette', open: 'Open command palette', close: 'Close command palette', shortcut: 'Search or jump anywhere · Ctrl/⌘ K',
+    searchLabel: 'Search commands', placeholder: 'Search pages, localities and actions…', results: 'Command results', noResults: 'No matching commands.',
+    loadingLocalities: 'Loading locality commands…', localitiesUnavailable: 'Locality jumps are unavailable right now.',
+    keyboardHint: '↑ ↓ to move', navigationHint: 'Enter to select', locality: 'Locality', layer: 'Map layer', barrier: 'Barrier',
+    demoOn: 'Turn demo data on', demoOff: 'Turn demo data off', darkTheme: 'Switch to dark theme', lightTheme: 'Switch to light theme',
+    copyLink: 'Copy link to this view', copied: 'View link copied.', copyFailed: 'Could not copy this view link.', present: 'Start present mode',
+    routes: { home: 'Home', explore: 'Explore map', survey: 'Share a survey', plan: 'Camp planner', impact: 'Impact timeline', compare: 'Compare localities', resources: 'Resources', operations: 'Operations dashboard', admin: 'Admin tools' },
+    layers: { need: 'Unmet need', awareness: 'Awareness gap', travel: 'Travel time', barrier: 'Barrier layer' },
+  },
 }

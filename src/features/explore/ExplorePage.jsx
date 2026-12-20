@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Activity, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Circle as CircleIcon, GitCompareArrows, HeartPulse, Hospital, MapPin, PanelRightClose, PanelRightOpen, Pill, Presentation, Search, Stethoscope, X } from 'lucide-react'
 import { Circle as LeafletCircle, MapContainer, Marker, Popup, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
 import L from 'leaflet'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { strings } from '../../strings.js'
 import { buildGaugeIcon } from './gaugeIcon.js'
 import { selectLocalityInUrl } from './urlState.js'
@@ -17,6 +17,7 @@ import { filterLocalities } from './filters.js'
 import { readMapUrlState, updateMapUrlState } from './urlState.js'
 import { localityAtWeek } from './story.js'
 import { buildPresentTour } from '../homeModel.js'
+import { copyShareableView } from '../shareableState.js'
 import { LocalityStory } from './LocalityStory.jsx'
 import { Timeline } from './Timeline.jsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.jsx'
@@ -211,6 +212,7 @@ function OverlayStatus({ enabled, query, loadingText, errorText, emptyText, hasI
 export default function ExplorePage() {
   const { includeDemo } = useDemo()
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [mobileSnap, setMobileSnap] = useState('peek')
@@ -379,9 +381,7 @@ export default function ExplorePage() {
   }
   async function copyCurrentLink() {
     try {
-      const shareUrl = new URL(window.location.href)
-      if (!shareUrl.searchParams.has('demo')) shareUrl.searchParams.set('demo', includeDemo ? '1' : '0')
-      await navigator.clipboard.writeText(shareUrl.href)
+      await copyShareableView({ pathname: location.pathname, search: location.search, includeDemo, origin: window.location.origin })
       showToast(strings.explore.copyLinkSuccess)
     } catch {
       showToast(strings.explore.copyLinkError)

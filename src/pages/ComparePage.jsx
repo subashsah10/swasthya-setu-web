@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, Clipboard, GitCompareArrows, Minus, Printer, X } from 'lucide-react'
-import { useSearchParams, Link } from 'react-router-dom'
+import { useLocation, useSearchParams, Link } from 'react-router-dom'
 import {
   Bar, BarChart, CartesianGrid, ErrorBar, Legend, PolarAngleAxis, PolarGrid, PolarRadiusAxis,
   Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -18,6 +18,7 @@ import { Skeleton } from '../ui/Skeleton.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
 import { useToast } from '../ui/useToast.js'
 import { buildBarrierRadarData, buildDifferenceSummary, comparisonRows, readCompareSelection, writeCompareSelection } from '../features/compareModel.js'
+import { copyShareableView } from '../features/shareableState.js'
 import './compare.css'
 
 const chartColors = ['#176b61', '#415ca8', '#b45b20']
@@ -97,6 +98,7 @@ function DifferenceTable({ localities, rateRows, minuteRows }) {
 
 export default function ComparePage() {
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const { includeDemo } = useDemo()
   const query = useLocalities(includeDemo)
   const showWakingUp = useWakingUp(query.isPending)
@@ -123,9 +125,7 @@ export default function ComparePage() {
 
   async function copyLink() {
     try {
-      const url = new URL(window.location.href)
-      url.searchParams.set('demo', includeDemo ? '1' : '0')
-      await navigator.clipboard.writeText(url.href)
+      await copyShareableView({ pathname: location.pathname, search: location.search, includeDemo, origin: window.location.origin })
       showToast(strings.compare.copied)
     } catch {
       showToast(strings.compare.copyError)

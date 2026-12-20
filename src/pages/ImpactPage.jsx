@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Clipboard, HeartPulse, MessageSquareText, Stethoscope, TentTree, Users } from 'lucide-react'
 import { useImpactFeed } from '../hooks/useData.js'
 import { useDemo } from '../context/DemoContext.js'
@@ -11,6 +11,7 @@ import { useToast } from '../ui/useToast.js'
 import { percent } from '../lib/format.js'
 import { campTypeLabel } from '../lib/labels.js'
 import { impactDelta, impactRatePosition, impactStatusMessage, impactTotals, sortImpactFeed } from '../features/impactModel.js'
+import { copyShareableView } from '../features/shareableState.js'
 import { strings } from '../strings.js'
 import './impact.css'
 
@@ -65,18 +66,15 @@ export function ImpactTimelineItem({ item }) {
 
 export default function ImpactPage() {
   const { includeDemo } = useDemo()
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
   const { data = [], isPending, isError, refetch } = useImpactFeed(includeDemo)
   const showToast = useToast()
   const items = useMemo(() => sortImpactFeed(data), [data])
   const totals = useMemo(() => impactTotals(items), [items])
 
   async function sharePage() {
-    const url = new URL(window.location.href)
-    for (const [key, value] of searchParams.entries()) url.searchParams.set(key, value)
-    url.searchParams.set('demo', includeDemo ? '1' : '0')
     try {
-      await navigator.clipboard.writeText(url.toString())
+      await copyShareableView({ pathname: location.pathname, search: location.search, includeDemo, origin: window.location.origin })
       showToast(strings.impact.shareSuccess)
     } catch {
       showToast(strings.impact.shareError)
