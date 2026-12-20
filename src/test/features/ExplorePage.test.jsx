@@ -113,6 +113,19 @@ describe('Explore marker label layout', () => {
     expect(visible.has('Whitefield')).toBe(true)
   })
 
+  it('keeps the three highest-ranked labels eligible at default fit zoom', () => {
+    const visible = selectNonOverlappingLabels([
+      { name: 'Devanahalli', x: 100, y: 100, rank: 1 },
+      { name: 'Harohalli', x: 280, y: 100, rank: 2 },
+      { name: 'Kengeri', x: 460, y: 100, rank: 3 },
+      { name: 'Yelahanka', x: 640, y: 100, rank: 4 },
+    ], 9)
+    expect(visible.has('Devanahalli')).toBe(true)
+    expect(visible.has('Harohalli')).toBe(true)
+    expect(visible.has('Kengeri')).toBe(true)
+    expect(visible.has('Yelahanka')).toBe(false)
+  })
+
   it('always shows selected and hovered labels, even below the normal zoom threshold', () => {
     const visible = selectNonOverlappingLabels(nearby, 8, 'Avalahalli', 'Yelahanka')
     expect(visible.has('Avalahalli')).toBe(true)

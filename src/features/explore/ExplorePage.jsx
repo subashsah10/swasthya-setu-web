@@ -73,8 +73,14 @@ function MapViewport({ localities, selected, hoveredName, layoutKey, resetVersio
         const radius = Math.max(20, Math.min(34, 18 + Math.sqrt(Math.max(0, place.need?.count || 0)) * 1.15))
         return { name: place.name, x: point.x, y: point.y, rank, radius }
       })
-      onLabelVisibilityChange(selectNonOverlappingLabels(points, zoom, selected?.name, hoveredName))
-      onGaugeOffsetsChange(computeGaugeOffsets(points, zoom))
+      const offsets = computeGaugeOffsets(points, zoom)
+      onGaugeOffsetsChange(offsets)
+      const visualPoints = points.map((point) => ({
+        ...point,
+        x: point.x + (offsets.get(point.name)?.x || 0),
+        y: point.y + (offsets.get(point.name)?.y || 0),
+      }))
+      onLabelVisibilityChange(selectNonOverlappingLabels(visualPoints, zoom, selected?.name, hoveredName))
     }
     map.on('zoomend moveend resize', updateView)
     updateView()

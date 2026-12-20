@@ -37,4 +37,24 @@ describe('CampsPage tabs and access', () => {
     expect(screen.getByRole('button', { name: 'Generate plan' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Schedule' })).toBeInTheDocument()
   })
+
+  it('shows date-aware demo statuses and friendly type labels, even with sparse fields', () => {
+    mocks.localities = []
+    mocks.camps = [
+      { id: 1, title: '[Demo] Past health camp', category: 'HEALTH_CAMP', status: 'PLANNED', campDate: '2026-12-19', demoData: true },
+      { id: 2, title: '[Demo] Upcoming camp', campType: 'GENERAL_MOBILE', status: 'PLANNED', campDate: '2026-12-21', demoData: true },
+      { id: 3, title: '[Demo] Completed camp', status: 'COMPLETED', campDate: '2026-12-15', demoData: true },
+    ]
+    renderCamps(null)
+    expect(screen.getByText('[Demo] Upcoming camp')).toBeInTheDocument()
+    expect(screen.getByText('Upcoming')).toBeInTheDocument()
+    expect(screen.getAllByText('Demo data').length).toBeGreaterThan(0)
+    expect(screen.queryByText('[Demo] Past health camp')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Upcoming only' }))
+    expect(screen.getByText('[Demo] Past health camp')).toBeInTheDocument()
+    expect(screen.getByText('Date passed')).toBeInTheDocument()
+    expect(screen.getByText('Health camp')).toBeInTheDocument()
+    expect(screen.getByText('[Demo] Completed camp')).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
+  })
 })

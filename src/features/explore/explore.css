@@ -171,7 +171,9 @@
 .explore-topbar .explore-map-controls > * { pointer-events: auto; }
 .explore-topbar .explore-layer-switcher { max-width: none; flex: 1 1 auto; min-width: 0; gap: 3px; padding: 1px 3px; border: 0; background: transparent; box-shadow: none; }
 .explore-topbar .explore-layer-switcher .ui-segmented { min-height: 40px; }
+.explore-topbar .explore-layer-switcher .ui-segmented { width: 100%; max-width: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
 .explore-topbar .explore-layer-switcher .ui-segmented button { min-height: 40px; padding-inline: 8px; }
+.explore-topbar .explore-layer-switcher .ui-segmented button { min-width: 0; padding-inline: 6px; white-space: normal; line-height: 1.15; }
 .explore-topbar .explore-control-caption { display: none; }
 .explore-topbar .explore-layer-button { min-height: 40px; white-space: nowrap; }
 .explore-topbar .explore-present-button, .explore-reset-view { min-height: 40px; flex: 0 0 auto; }
@@ -184,11 +186,16 @@
 .explore-leaflet .leaflet-bottom { bottom: var(--explore-control-bottom, 64px); }
 .explore-leaflet .leaflet-bottom.leaflet-right { right: 6px; }
 .explore-timeline { --explore-timeline-height: 56px; position: absolute; z-index: 620; inset: auto 0 0; height: var(--explore-timeline-height); min-height: var(--explore-timeline-height); display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-bottom: 0; border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--surface) 98%, transparent); box-shadow: var(--shadow-lg); padding: 4px 9px; color: var(--text); }
+@media (min-width: 1024px) and (max-width: 1450px) {
+  .explore-topbar .explore-map-header > .explore-live-indicator, .explore-topbar .explore-map-header > span:nth-of-type(2) { display: none; }
+  .explore-topbar .explore-layer-button { width: 40px; overflow: hidden; justify-content: center; padding-inline: 4px; font-size: 0; }
+  .explore-topbar .explore-layer-button svg { flex: 0 0 auto; }
+}
 @media (max-width: 1023px) {
   .explore-topbar { inset: 5px 5px auto; min-height: 46px; gap: 3px; padding-inline: 3px; }
   .explore-topbar .explore-map-header > span, .explore-topbar .explore-map-header > p { display: none; }
   .explore-topbar .explore-map-controls { flex: 1 1 auto; }
-  .explore-topbar .explore-layer-switcher .ui-segmented { min-height: 40px; }
+  .explore-topbar .explore-layer-switcher .ui-segmented { min-height: 40px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .explore-topbar .explore-layer-switcher .ui-segmented button { min-height: 38px; padding: 4px 5px; font-size: 9px; }
   .explore-topbar .explore-layer-button { width: 40px; overflow: hidden; justify-content: center; padding: 4px; font-size: 0; }
   .explore-topbar .explore-layer-button svg { flex: 0 0 auto; }

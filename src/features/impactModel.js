@@ -3,16 +3,22 @@ import { changePoints } from '../lib/format.js'
 const finite = (value) => typeof value === 'number' && Number.isFinite(value)
 
 export function sortImpactFeed(items = []) {
-  return [...items].sort((a, b) => (b.campDate || '').localeCompare(a.campDate || ''))
+  return (Array.isArray(items) ? [...items] : []).filter((item) => item && typeof item === 'object')
+    .sort((a, b) => String(b.campDate || '').localeCompare(String(a.campDate || '')))
 }
 
 export function impactTotals(items = []) {
-  const localities = items.map((item) => item.locality?.trim()).filter(Boolean)
+  const completed = (Array.isArray(items) ? items : []).filter((item) => {
+    if (!item || typeof item !== 'object') return false
+    const status = String(item.campStatus ?? '').toUpperCase()
+    return !status || status === 'COMPLETED'
+  })
+  const localities = completed.map((item) => typeof item.locality === 'string' ? item.locality.trim() : '').filter(Boolean)
   return {
-    completedCamps: items.length,
-    peopleReached: items.length > 0 && items.every((item) => finite(item.attendees))
-      ? items.reduce((sum, item) => sum + item.attendees, 0) : null,
-    localitiesServed: localities.length === items.length && items.length > 0
+    completedCamps: completed.length,
+    peopleReached: completed.length > 0 && completed.every((item) => finite(item.attendees))
+      ? completed.reduce((sum, item) => sum + item.attendees, 0) : null,
+    localitiesServed: localities.length === completed.length && completed.length > 0
       ? new Set(localities.map((name) => name.toLocaleLowerCase())).size : null,
   }
 }

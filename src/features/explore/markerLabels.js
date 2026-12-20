@@ -16,7 +16,8 @@ export function selectNonOverlappingLabels(points, zoom, selectedName = '', hove
   const accepted = []
   const visible = new Set()
   for (const point of ordered) {
-    if (!forced.includes(point.name) && zoom < minimumZoom) continue
+    const priorityLabel = Number.isFinite(point.rank) && point.rank <= 3
+    if (!forced.includes(point.name) && !priorityLabel && zoom < minimumZoom) continue
     const width = Math.max(44, point.name.length * 6.2 + 14)
     const box = { left: point.x - width / 2, right: point.x + width / 2, top: point.y + 36, bottom: point.y + 58 }
     if (!forced.includes(point.name) && points.some((gauge) => gauge.name !== point.name && coversGaugeLabel(box, gauge))) continue

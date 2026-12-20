@@ -16,6 +16,17 @@ describe('impact model', () => {
     })
   })
 
+  it('counts only completed demo camps and hides totals with missing fields', () => {
+    expect(impactTotals([
+      { locality: 'Avalahalli', attendees: 90, campStatus: 'COMPLETED' },
+      { locality: 'Whitefield', attendees: null, impactStatus: 'MEASURED' },
+      { locality: 'Kengeri', attendees: 110 },
+      { locality: 'Planned area', attendees: 50, campStatus: 'PLANNED' },
+      null,
+    ])).toEqual({ completedCamps: 3, peopleReached: null, localitiesServed: 3 })
+    expect(impactTotals(null)).toEqual({ completedCamps: 0, peopleReached: null, localitiesServed: null })
+  })
+
   it('sorts newest first and clamps visual positions to the 0 to 100 scale', () => {
     expect(sortImpactFeed([{ campDate: '2026-01-01' }, { campDate: '2026-02-01' }])[0].campDate).toBe('2026-02-01')
     expect(impactRatePosition(1.2)).toBe(100)
