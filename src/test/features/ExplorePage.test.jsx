@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { buildGaugeIcon } from '../../features/explore/gaugeIcon.js'
 import { readMapUrlState, selectLocalityInUrl, updateMapUrlState } from '../../features/explore/urlState.js'
+import { mapTileConfig } from '../../features/explore/tiles.js'
+import { selectNonOverlappingLabels } from '../../features/explore/markerLabels.js'
 
 describe('Explore map gauge markers', () => {
   it('renders an accessible rate and solid ring for an OK locality', () => {
@@ -50,5 +52,52 @@ describe('Explore selection URL', () => {
     const resetOverlays = updateMapUrlState(state, { overlays: new Set() })
     expect([...readMapUrlState(new URLSearchParams(resetOverlays)).overlays]).toEqual([])
     expect(readMapUrlState(new URLSearchParams('')).overlays.has('rings')).toBe(true)
+  })
+})
+
+describe('Explore map tiles', () => {
+  it('uses attributed OpenStreetMap tiles when there is no CARTO key', () => {
+    const tiles = mapTileConfig(false, '')
+    expect(tiles.url).toBe('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
+    expect(tiles.attribution).toContain('openstreetmap.org/copyright')
+    expect(tiles.url).not.toContain('cartocdn')
+  })
+
+  it('uses the matching CARTO theme and URL-encodes a configured key', () => {
+    const tiles = mapTileConfig(true, 'team key')
+    expect(tiles.url).toContain('/dark_all/')
+    expect(tiles.url).toContain('api_key=team%20key')
+    expect(tiles.attribution).toContain('carto.com/attributions')
+  })
+})
+
+describe('Explore marker label layout', () => {
+  const nearby = [
+    { name: 'Devanahalli', x: 100, y: 100 },
+    { name: 'Kengeri', x: 120, y: 102 },
+    { name: 'Avalahalli', x: 101, y: 102 },
+    { name: 'Yelahanka', x: 210, y: 100 },
+  ]
+
+  it('hides colliding labels while keeping spaced locality names visible', () => {
+    const visible = selectNonOverlappingLabels(nearby, 11)
+    expect(visible.has('Devanahalli')).toBe(true)
+    expect(visible.has('Yelahanka')).toBe(true)
+    expect(visible.size).toBeLessThan(nearby.length)
+  })
+
+  it('prioritizes selected and hovered localities below the label zoom threshold', () => {
+    const visible = selectNonOverlappingLabels(nearby, 8, 'Kengeri', 'Yelahanka')
+    expect(visible.has('Kengeri')).toBe(true)
+    expect(visible.has('Yelahanka')).toBe(true)
+    expect(visible.has('Devanahalli')).toBe(false)
+  })
+
+  it('keeps a label away from another locality gauge percentage', () => {
+    const visible = selectNonOverlappingLabels([
+      { name: 'Avalahalli', x: 100, y: 100 },
+      { name: 'Yelahanka', x: 100, y: 150 },
+    ], 11, 'Avalahalli')
+    expect(visible.has('Avalahalli')).toBe(false)
   })
 })

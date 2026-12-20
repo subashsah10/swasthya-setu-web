@@ -18,6 +18,8 @@ import { readMapUrlState, updateMapUrlState } from './urlState.js'
 import { localityAtWeek } from './story.js'
 import { buildPresentTour } from '../homeModel.js'
 import { copyShareableView } from '../shareableState.js'
+import { mapTileConfig } from './tiles.js'
+import { selectNonOverlappingLabels } from './markerLabels.js'
 import { LocalityStory } from './LocalityStory.jsx'
 import { Timeline } from './Timeline.jsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.jsx'
@@ -32,7 +34,7 @@ const EMPTY_LOCALITIES = []
 const EMPTY_TRENDS = []
 const localityParam = (params) => params.get('locality')
 
-function MapViewport({ localities, selected, onZoomChange }) {
+function MapViewport({ localities, selected, hoveredName, layoutKey, onLabelVisibilityChange }) {
   const map = useMap()
   useEffect(() => {
     const visible = localities.filter(hasCoordinates)
@@ -47,15 +49,26 @@ function MapViewport({ localities, selected, onZoomChange }) {
     else map.flyTo([selected.latitude, selected.longitude], Math.max(12, map.getZoom()), { duration: 0.8 })
   }, [map, selected])
   useEffect(() => {
-    const timer = window.setTimeout(() => map.invalidateSize(), 80)
-    return () => window.clearTimeout(timer)
-  }, [map])
+    const updateView = () => {
+      const zoom = map.getZoom()
+      const points = localities.filter(hasCoordinates).map((place) => {
+        const point = map.latLngToContainerPoint([place.latitude, place.longitude])
+        return { name: place.name, x: point.x, y: point.y }
+      })
+      onLabelVisibilityChange(selectNonOverlappingLabels(points, zoom, selected?.name, hoveredName))
+    }
+    map.on('zoomend moveend', updateView)
+    updateView()
+    return () => { map.off('zoomend moveend', updateView) }
+  }, [hoveredName, localities, map, onLabelVisibilityChange, selected?.name])
   useEffect(() => {
-    const updateZoom = () => onZoomChange(map.getZoom())
-    map.on('zoomend', updateZoom)
-    updateZoom()
-    return () => { map.off('zoomend', updateZoom) }
-  }, [map, onZoomChange])
+    let frame = window.requestAnimationFrame(() => map.invalidateSize({ pan: false }))
+    const timer = window.setTimeout(() => {
+      map.invalidateSize({ pan: false })
+      frame = window.requestAnimationFrame(() => map.invalidateSize({ pan: false }))
+    }, 220)
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer) }
+  }, [layoutKey, map])
   return null
 }
 
@@ -66,11 +79,8 @@ function MapTiles() {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     return () => observer.disconnect()
   }, [])
-  return <TileLayer
-    // Check the tile provider's usage terms before launch.
-    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-    url={dark ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'}
-  />
+  const tiles = mapTileConfig(dark)
+  return <TileLayer {...tiles} detectRetina />
 }
 
 const resourceIcons = {
@@ -142,7 +152,7 @@ function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, on
   }, [locality, metric, selected])
   return <Marker ref={markerRef} position={[locality.latitude, locality.longitude]} icon={icon} opacity={opacity} keyboard title={locality.name} eventHandlers={{ click: onSelect, mouseover: () => onHover(locality.name), mouseout: () => onHover('') }}>
     <Popup><strong>{locality.name}</strong><br/>{metric.available ? `${formatMetricValue(metric)} ${metric.label}` : strings.explore.insufficientLegend}<br/>{locality.need?.count ?? 0} {strings.explore.responsesWord}</Popup>
-    {showLabel && <Tooltip permanent direction="bottom" offset={[0, 18]} className="locality-marker-label">{locality.name}</Tooltip>}
+    {showLabel && <Tooltip permanent direction="bottom" offset={[0, 70]} className="locality-marker-label">{locality.name}</Tooltip>}
   </Marker>
 }
 
@@ -216,7 +226,7 @@ export default function ExplorePage() {
   const [search, setSearch] = useState('')
   const [collapsed, setCollapsed] = useState(false)
   const [mobileSnap, setMobileSnap] = useState('peek')
-  const [mapZoom, setMapZoom] = useState(10)
+  const [visibleLabels, setVisibleLabels] = useState(() => new Set())
   const [hovered, setHovered] = useState('')
   const [selectedBands, setSelectedBands] = useState([])
   const [filterBarrier, setFilterBarrier] = useState('')
@@ -432,7 +442,7 @@ export default function ExplorePage() {
         <OverlayStatus enabled={overlays.has('camps')} query={campQuery} loadingText={strings.explore.layerLoading} errorText={strings.explore.campsError} emptyText={strings.explore.noCampLocations} hasItems={mappableCamps.length > 0}/>
       </div>
       {pending && !localityQuery.data ? <div className="explore-map-skeleton" aria-label="Loading map"><Skeleton width="100%" height="100%"/></div> : error && !localityQuery.data ? <div className="explore-map-error"><ErrorState message={error.message} onRetry={() => localityQuery.refetch()}/></div> : <MapContainer center={[13.02, 77.6]} zoom={10} zoomControl={false} scrollWheelZoom keyboard className="explore-leaflet" aria-label={strings.explore.metricMapAriaLabel}>
-        <MapViewport localities={localities} selected={selected} onZoomChange={setMapZoom}/><MapTiles/><ZoomControl position="bottomright"/><ScaleControl position="bottomright"/>
+        <MapViewport localities={localities} selected={selected} hoveredName={hovered} layoutKey={`${collapsed}-${mobileSnap}`} onLabelVisibilityChange={setVisibleLabels}/><MapTiles/><ZoomControl position="bottomright"/><ScaleControl position="bottomright"/>
         {overlays.has('rings') && ordered.filter(hasCoordinates).map((locality) => {
           const temporalLocality = temporalByName.get(locality.name) || locality
           const metric = metricForMap(temporalLocality)
@@ -449,7 +459,7 @@ export default function ExplorePage() {
         {temporalLocalities.filter(hasCoordinates).map((locality) => {
           const metric = metricForMap(locality)
           const match = filteredNames.has(locality.name)
-          return <AnimatedGaugeMarker key={locality.name} locality={locality} selected={selected?.name === locality.name} metric={metric} opacity={match ? 1 : 0.22} onSelect={() => selectLocality(locality)} onHover={setHovered} showLabel={mapZoom >= 10 || selected?.name === locality.name || hovered === locality.name}/>
+          return <AnimatedGaugeMarker key={locality.name} locality={locality} selected={selected?.name === locality.name} metric={metric} opacity={match ? 1 : 0.22} onSelect={() => selectLocality(locality)} onHover={setHovered} showLabel={visibleLabels.has(locality.name)}/>
         })}
       </MapContainer>}
       {isHistoricalWeek && layer !== 'need' && <p className="explore-layer-history-note">{strings.explore.historicalLayerNote}</p>}
