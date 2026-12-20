@@ -12,7 +12,7 @@ export function mapTileConfig(dark, apiKey = import.meta.env.VITE_CARTO_API_KEY)
   }
   const style = dark ? 'dark_all' : 'light_all'
   return {
-    url: `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?api_key=${encodeURIComponent(key)}`,
+    url: `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`,
     attribution: CARTO_ATTRIBUTION,
   }
 }
