@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BarChart3, HeartHandshake, MapPinned, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useDemo } from '../context/DemoContext.js'
@@ -58,11 +58,20 @@ function LocalityGauge({ point, demo }) {
 }
 
 function Constellation({ localities, isPending, isError, onRetry, includeDemo }) {
-  const points = useMemo(() => buildConstellationPoints(localities), [localities])
+  const canvasRef = useRef(null)
+  const [size, setSize] = useState({ width: 360, height: 310 })
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }))
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [])
+  const points = useMemo(() => buildConstellationPoints(localities, size.width, size.height), [localities, size])
   const staticDots = Array.from({ length: 6 }, (_, index) => ({ left: `${15 + (index % 3) * 33}%`, top: `${25 + Math.floor(index / 3) * 48}%` }))
   return <div className="home-constellation-card">
     <div className="home-constellation-heading"><span><i/> {strings.home.liveConstellation}</span>{includeDemo && <DemoChip/>}</div>
-    <div className={`home-constellation${isPending && !localities.length ? ' is-loading' : ''}`} aria-label={strings.home.constellationLabel}>
+    <div ref={canvasRef} className={`home-constellation${isPending && !localities.length ? ' is-loading' : ''}`} aria-label={strings.home.constellationLabel}>
       <svg className="home-constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={points.length > 1 ? `M ${points.map(({ x, y }) => `${x} ${y}`).join(' L ')}` : 'M 12 25 L 50 52 L 86 31 M 20 80 L 76 73'} /></svg>
       {isPending && !localities.length ? staticDots.map((style, index) => <i className="home-gauge-skeleton" style={style} key={index}/>) : isError && !localities.length ? staticDots.map((style, index) => <i className="home-gauge-neutral" style={style} key={index}/>) : points.map((point) => <LocalityGauge point={point} demo={includeDemo} key={point.locality.name}/>) }
     </div>

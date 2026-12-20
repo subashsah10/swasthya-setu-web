@@ -8,7 +8,7 @@ const labels = {
   },
   campTypes: {
     GENERAL_MOBILE: 'General mobile camp', FREE_SCREENING: 'Free screening',
-    AWARENESS_OUTREACH: 'Awareness outreach',
+    AWARENESS_OUTREACH: 'Awareness outreach', HEALTH_CAMP: 'Health camp',
   },
   supportPreferences: {
     FREE_CHECKUP_CAMPS: 'Free check-up camps', AFFORDABLE_MEDICINES: 'Affordable medicines',
@@ -25,6 +25,7 @@ const labels = {
   resourceCategories: {
     HOSPITAL: 'Hospital', CLINIC: 'Clinic', PHARMACY: 'Pharmacy',
     HEALTH_CENTER: 'Health centre', PRIMARY_HEALTH_CENTER: 'Primary health centre',
+    PHC: 'Primary health centre', NGO_ORGANIZATION: 'Community organisation',
     DIAGNOSTIC_CENTRE: 'Diagnostic centre', DIAGNOSTIC_CENTER: 'Diagnostic centre',
     COMMUNITY_HEALTH_CENTER: 'Community health centre', NGO: 'Community organisation',
   },

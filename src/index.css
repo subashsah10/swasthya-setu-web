@@ -219,9 +219,9 @@ h1, h2, h3, h4 { color: var(--slate-900); margin: 0; line-height: 1.2; }
 .home-constellation-heading > span { display: flex; align-items: center; gap: 7px; }
 .home-constellation-heading i { width: 7px; height: 7px; border-radius: 50%; background: var(--low); box-shadow: 0 0 0 4px color-mix(in srgb, var(--low) 16%, transparent); }
 .home-constellation { position: relative; min-height: 310px; margin: 14px 0 8px; overflow: hidden; border-radius: 16px; background: radial-gradient(ellipse at center, var(--surface) 5%, var(--surface-muted)); }
-.home-constellation::before { content: ''; position: absolute; inset: 0; opacity: .32; background: repeating-linear-gradient(0deg, transparent 0 38px, var(--border) 39px 40px), repeating-linear-gradient(90deg, transparent 0 42px, var(--border) 43px 44px); }
+.home-constellation::before { content: ''; position: absolute; inset: 0; opacity: .12; background: repeating-linear-gradient(0deg, transparent 0 38px, var(--border) 39px 40px), repeating-linear-gradient(90deg, transparent 0 42px, var(--border) 43px 44px); }
 .home-constellation-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.home-constellation-lines path { fill: none; stroke: var(--brand-500); stroke-width: .65; stroke-dasharray: 1.3 1.4; opacity: .45; vector-effect: non-scaling-stroke; }
+.home-constellation-lines path { fill: none; stroke: var(--brand-500); stroke-width: .45; stroke-dasharray: 1.3 1.4; opacity: .16; vector-effect: non-scaling-stroke; }
 .home-gauge { position: absolute; z-index: 1; width: 62px; min-height: 70px; display: grid; justify-items: center; gap: 2px; transform: translate(-50%, -50%); color: var(--text); text-decoration: none; text-align: center; }
 .home-gauge svg { width: 48px; height: 48px; overflow: visible; filter: drop-shadow(0 2px 4px rgba(20, 43, 55, .2)); }
 .home-gauge circle { fill: var(--surface); stroke-width: 4; }

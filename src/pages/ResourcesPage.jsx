@@ -2,10 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowUpRight, Check, Clock3, MapPin, Phone, Plus, Search, ShieldCheck, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiRequest, getResources } from '../api/client.js'
-
-function formatCategory(category = '') {
-  return category.toLowerCase().split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
-}
+import { resourceCategoryLabel } from '../lib/labels.js'
 
 function SuggestModal({ categories, onClose }) {
   const [form, setForm] = useState({ name: '', category: '', locality: '', address: '', contactInfo: '', operatingHours: '', website: '', notes: '' })
@@ -42,7 +39,7 @@ function SuggestModal({ categories, onClose }) {
             <span className="eyebrow">Help keep the directory useful</span><h2 id="suggest-title">Suggest a resource update</h2><p className="muted-copy">Suggestions are reviewed before appearing as verified information.</p>
             <form className="stack-form suggest-form" onSubmit={submit}>
               <label>Resource name<input required name="name" value={form.name} onChange={update} /></label>
-              <label>Category<select required name="category" value={form.category} onChange={update}><option value="">Select category</option>{categories.map((category) => <option key={category} value={category}>{formatCategory(category)}</option>)}</select></label>
+              <label>Category<select required name="category" value={form.category} onChange={update}><option value="">Select category</option>{categories.map((category) => <option key={category} value={category}>{resourceCategoryLabel(category)}</option>)}</select></label>
               <label>Locality<input required name="locality" value={form.locality} onChange={update} /></label>
               <label>Address (optional)<input name="address" value={form.address} onChange={update} /></label>
               <label>Contact information (optional)<input name="contactInfo" value={form.contactInfo} onChange={update} /></label>
@@ -64,7 +61,7 @@ function ResourceCard({ resource }) {
     <article className="resource-card">
       <div className="resource-card-heading">
         <span className="resource-icon"><ShieldCheck size={20} /></span>
-        <div className="resource-title"><h2>{resource.name}</h2><span className="category-badge">{formatCategory(resource.category)}</span></div>
+        <div className="resource-title"><h2>{resource.name}</h2><span className="category-badge">{resourceCategoryLabel(resource.category)}</span></div>
         <span className={`verification-badge ${resource.verified ? 'verified' : 'unverified'}`}>{resource.verified ? <Check size={13} /> : <Clock3 size={13} />}{resource.verified ? 'Verified' : 'Unverified'}</span>
       </div>
       <div className="resource-details">
@@ -118,7 +115,7 @@ export default function ResourcesPage() {
       </div>
       <div className="category-chips" aria-label="Filter by category">
         <button type="button" className={category === 'all' ? 'is-active' : ''} onClick={() => setCategory('all')}>All resources</button>
-        {categories.map((item) => <button key={item} type="button" className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}>{formatCategory(item)}</button>)}
+        {categories.map((item) => <button key={item} type="button" className={category === item ? 'is-active' : ''} onClick={() => setCategory(item)}>{resourceCategoryLabel(item)}</button>)}
       </div>
       {error && <div className="inline-alert" role="alert">{error}</div>}
       {isLoading ? <div className="loading-panel" role="status">Loading resources from the live directory…</div> : (

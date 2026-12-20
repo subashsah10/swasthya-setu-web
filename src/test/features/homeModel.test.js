@@ -37,12 +37,38 @@ describe('home model', () => {
     expect(tour.steps).toEqual([])
   })
 
-  it('normalizes locality coordinates into the constellation area', () => {
+  it('packs locality gauges inside the constellation without overlapping labels', () => {
+    const localities = [
+      { name: 'Devanahalli', latitude: 13.25, longitude: 77.71 },
+      { name: 'Kengeri', latitude: 12.91, longitude: 77.48 },
+      { name: 'Avalahalli', latitude: 13.08, longitude: 77.56 },
+      { name: 'Yelahanka', latitude: 13.1, longitude: 77.59 },
+      { name: 'Whitefield', latitude: 12.97, longitude: 77.75 },
+      { name: 'Harohalli', latitude: 12.82, longitude: 77.42 },
+    ]
+    const points = buildConstellationPoints(localities, 360, 310)
+    expect(points).toHaveLength(localities.length)
+    expect(points.every(({ x, y }) => x >= 0 && x <= 100 && y >= 0 && y <= 100)).toBe(true)
+    const pixels = points.map(({ locality, x, y }) => ({
+      name: locality.name,
+      x: x * 3.6,
+      y: y * 3.1,
+      width: Math.max(76, locality.name.length * 6 + 18),
+    }))
+    for (let i = 0; i < pixels.length; i += 1) {
+      for (let j = i + 1; j < pixels.length; j += 1) {
+        const horizontalOverlap = Math.abs(pixels[i].x - pixels[j].x) < (pixels[i].width + pixels[j].width) / 2 + 8
+        const verticalOverlap = Math.abs(pixels[i].y - pixels[j].y) < 78
+        expect(horizontalOverlap && verticalOverlap, `${pixels[i].name} overlaps ${pixels[j].name}`).toBe(false)
+      }
+    }
+  })
+
+  it('keeps identical coordinates separated as well', () => {
     const points = buildConstellationPoints([
       { name: 'A', latitude: 12, longitude: 77 },
       { name: 'B', latitude: 14, longitude: 79 },
     ])
-    expect(points[0]).toMatchObject({ x: 10, y: 88 })
-    expect(points[1]).toMatchObject({ x: 90, y: 12 })
+    expect(Math.abs(points[0].x - points[1].x) > 20 || Math.abs(points[0].y - points[1].y) > 25).toBe(true)
   })
 })

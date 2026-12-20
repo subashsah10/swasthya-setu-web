@@ -8,7 +8,7 @@ import { useDemo } from '../context/DemoContext.js'
 import { useAuth } from '../context/useAuth.js'
 import { useCamps, useLocalities } from '../hooks/useData.js'
 import { changePoints, percent } from '../lib/format.js'
-import { campStatusLabel, campTypeLabel, impactStatusLabel } from '../lib/labels.js'
+import { campTypeLabel, impactStatusLabel } from '../lib/labels.js'
 import { strings } from '../strings.js'
 import { DemoChip } from '../ui/DemoChip.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
@@ -18,6 +18,7 @@ import { useToast } from '../ui/useToast.js'
 import { CampRecommendationCard } from '../features/CampRecommendationCard.jsx'
 import { CampPlannerMap } from '../features/CampPlannerMap.jsx'
 import { campTypePayload, validateOutcome } from '../features/campValidation.js'
+import { isCampUpcoming, scheduleStatusLabel } from '../features/campSchedule.js'
 import './camps-workspace.css'
 
 const emptyCamp = { title: '', category: 'HEALTH_CAMP', campType: '', campDate: '', timeSlot: '', venue: '', locality: '', organizer: '', description: '' }
@@ -177,8 +178,7 @@ function SchedulePanel({ camps, localities, query, canManage, onToggleDetails, e
   const visibleCamps = camps.filter((camp) => {
     const matchesLocality = !localityFilter || camp.locality?.toLowerCase() === localityFilter.toLowerCase()
     const matchesSearch = !search || `${camp.title} ${camp.locality || ''} ${camp.campType || ''}`.toLowerCase().includes(search.toLowerCase())
-    const status = String(camp.status || '').toUpperCase()
-    const isUpcoming = status === 'PLANNED' || (status !== 'COMPLETED' && String(camp.campDate || '') >= TODAY)
+    const isUpcoming = isCampUpcoming(camp, TODAY)
     return matchesLocality && matchesSearch && (!upcomingOnly || isUpcoming)
   }).sort((a, b) => String(a.campDate || '').localeCompare(String(b.campDate || '')))
 
@@ -188,7 +188,7 @@ function SchedulePanel({ camps, localities, query, canManage, onToggleDetails, e
     {!(query.isPending && !query.data) && visibleCamps.length ? <div className="camp-schedule-list">{visibleCamps.map((camp) => {
       const expanded = expandedCampId === camp.id
       return <article className="camp-schedule-card" key={camp.id || camp.title}>
-        <div className="camp-schedule-card-main"><div className="camp-schedule-card-title"><span className="eyebrow">{campTypeLabel(camp.campType || camp.category)}</span><h2>{camp.title || strings.camps.campSchedule}</h2></div><div className="camp-schedule-badges">{camp.demoData && <DemoChip/>}<span>{campStatusLabel(camp.status)}</span></div></div>
+        <div className="camp-schedule-card-main"><div className="camp-schedule-card-title"><span className="eyebrow">{campTypeLabel(camp.campType || camp.category)}</span><h2>{camp.title || strings.camps.campSchedule}</h2></div><div className="camp-schedule-badges">{camp.demoData && <DemoChip/>}<span>{scheduleStatusLabel(camp, TODAY, strings.camps.datePassed)}</span></div></div>
         <div className="camp-schedule-meta"><span><CalendarDays size={15}/>{readableDate(camp.campDate, { dateStyle: 'medium' })}</span>{camp.locality && <span><MapPin size={15}/>{camp.locality}</span>}{camp.organizer && <span><Users size={15}/>{camp.organizer}</span>}</div>
         {camp.description && <p>{camp.description}</p>}
         {canManage && <><button className="camp-outcome-toggle" type="button" aria-expanded={expanded} onClick={() => onToggleDetails(camp)}>{expanded ? strings.camps.hideOutcomes : strings.camps.outcomes}{expanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>{expanded && <OutcomeImpactPanel camp={camp} details={campDetails[camp.id] || { loading: true }} onRefresh={() => onRefresh(camp.id)} onSubmit={onSubmit} authPrompt={authPrompt} onLogin={onLogin}/>}<button className="camp-delete-button" type="button" onClick={() => onDelete(camp)} aria-label={`${strings.camps.delete} ${camp.title}`}><Trash2 size={15}/>{strings.camps.delete}</button></>}

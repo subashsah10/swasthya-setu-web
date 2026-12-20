@@ -3,17 +3,43 @@ import { barrierLabel } from '../lib/labels.js'
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value)
 
-export function buildConstellationPoints(localities = []) {
+export function buildConstellationPoints(localities = [], width = 360, height = 310) {
   const places = localities.filter((item) => finite(item.latitude) && finite(item.longitude))
   if (!places.length) return []
   const latitudes = places.map((item) => item.latitude)
   const longitudes = places.map((item) => item.longitude)
   const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes)
   const minLon = Math.min(...longitudes), maxLon = Math.max(...longitudes)
-  return places.map((locality) => ({
+  const safeWidth = Math.max(240, width)
+  const safeHeight = Math.max(220, height)
+  const placed = []
+  const candidates = []
+  for (let y = 48; y <= safeHeight - 48; y += 10) {
+    for (let x = 58; x <= safeWidth - 58; x += 10) candidates.push({ x, y })
+  }
+  const desired = places.map((locality, index) => ({
     locality,
-    x: minLon === maxLon ? 50 : 10 + ((locality.longitude - minLon) / (maxLon - minLon)) * 80,
-    y: minLat === maxLat ? 50 : 12 + (1 - (locality.latitude - minLat) / (maxLat - minLat)) * 76,
+    index,
+    x: minLon === maxLon ? safeWidth / 2 : 58 + ((locality.longitude - minLon) / (maxLon - minLon)) * Math.max(1, safeWidth - 116),
+    y: minLat === maxLat ? safeHeight / 2 : 48 + (1 - (locality.latitude - minLat) / (maxLat - minLat)) * Math.max(1, safeHeight - 96),
+    nodeWidth: Math.min(safeWidth - 24, Math.max(76, String(locality.name || '').length * 6 + 18)),
+  }))
+  for (const point of desired) {
+    const available = candidates.filter((candidate) => placed.every((other) => {
+      const horizontalGap = (point.nodeWidth + other.nodeWidth) / 2 + 8
+      return Math.abs(candidate.x - other.x) >= horizontalGap || Math.abs(candidate.y - other.y) >= 78
+    }))
+    const target = available.length ? available : candidates
+    const chosen = target.reduce((best, candidate) => {
+      const score = (candidate.x - point.x) ** 2 + (candidate.y - point.y) ** 2
+      return !best || score < best.score ? { ...candidate, score } : best
+    }, null) || { x: safeWidth / 2, y: safeHeight / 2 }
+    placed.push({ ...point, x: chosen.x, y: chosen.y })
+  }
+  return placed.sort((a, b) => a.index - b.index).map(({ locality, x, y }) => ({
+    locality,
+    x: x / safeWidth * 100,
+    y: y / safeHeight * 100,
   }))
 }
 

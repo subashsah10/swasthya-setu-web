@@ -242,6 +242,7 @@ export const strings = {
     noUpcoming: 'No upcoming camps found',
     allLocalities: 'All localities',
     upcomingOnly: 'Upcoming only',
+    datePassed: 'Date passed',
     outcomes: 'Outcome and impact',
     hideOutcomes: 'Hide outcome and impact',
     noOutcome: 'No outcome reported yet.',
