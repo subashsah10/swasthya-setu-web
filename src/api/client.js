@@ -3,6 +3,8 @@ const API_BASE_URL = (
   || (import.meta.env.DEV ? 'http://localhost:8080' : '')
 ).replace(/\/+$/, '')
 const AUTH_STORAGE_KEY = 'swasthya-setu-auth'
+export const AUTH_EXPIRED_EVENT = 'swasthya-auth-expired'
+const REQUEST_TIMEOUT_MS = 60_000
 
 export class ApiError extends Error {
   constructor(message, status, body) {
@@ -44,19 +46,46 @@ export async function apiRequest(path, { token, skipAuth = false, ...options } =
   const authToken = skipAuth ? null : (token || (path === '/api/auth/login' ? null : readStoredAuth()?.token))
   if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers })
-  const contentType = response.headers.get('content-type') || ''
-  const body = contentType.includes('application/json')
-    ? await response.json()
-    : await response.text()
+  const { signal: requestSignal, ...fetchOptions } = options
+  const controller = new AbortController()
+  let timedOut = false
+  const abortFromRequest = () => controller.abort(requestSignal?.reason)
+  if (requestSignal?.aborted) abortFromRequest()
+  else requestSignal?.addEventListener('abort', abortFromRequest, { once: true })
+  const timeoutId = setTimeout(() => {
+    timedOut = true
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'))
+  }, REQUEST_TIMEOUT_MS)
 
-  if (!response.ok) {
-    const message = (typeof body === 'object' && body && (body.message || body.error || body.detail))
-      || (typeof body === 'string' && body)
-      || `Request failed (${response.status})`
-    throw new ApiError(message, response.status, body)
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...fetchOptions,
+      headers,
+      signal: controller.signal,
+    })
+    if (response.status === 401 && authToken) {
+      clearStoredAuth()
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+    }
+    const contentType = response.headers.get('content-type') || ''
+    const body = contentType.includes('application/json')
+      ? await response.json()
+      : await response.text()
+
+    if (!response.ok) {
+      const message = (typeof body === 'object' && body && (body.message || body.error || body.detail))
+        || (typeof body === 'string' && body)
+        || `Request failed (${response.status})`
+      throw new ApiError(message, response.status, body)
+    }
+    return body
+  } catch (error) {
+    if (timedOut) throw new Error('The request timed out. Please retry.')
+    throw error
+  } finally {
+    clearTimeout(timeoutId)
+    requestSignal?.removeEventListener('abort', abortFromRequest)
   }
-  return body
 }
 
 export function unwrapCollection(payload) {

@@ -1,253 +1,130 @@
-import { useEffect, useState } from 'react'
-import { Download, RotateCw } from 'lucide-react'
-import { apiRequest, getV2Localities, getV2LocalityTrend, getV2Summary, queryString } from '../api/client.js'
+import { useEffect, useMemo, useState } from 'react'
+import { Download, Flag, Printer, RotateCw, Search, ShieldAlert, TrendingUp } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { apiRequest, queryString, unwrapCollection } from '../api/client.js'
+import { useDemo } from '../context/DemoContext.js'
 import { useAuth } from '../context/useAuth.js'
+import { useAllTrends, useLocalities } from '../hooks/useData.js'
+import { calculateOperationalAlerts, filterInbox } from '../features/operationsModel.js'
+import { percent } from '../lib/format.js'
+import { DemoChip } from '../ui/DemoChip.jsx'
+import { ErrorState } from '../ui/ErrorState.jsx'
+import { Skeleton } from '../ui/Skeleton.jsx'
+import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
+import { useToast } from '../ui/useToast.js'
+import { strings } from '../strings.js'
+import './operations.css'
 
-function formatRate(rate) {
-  return typeof rate === 'number' && Number.isFinite(rate) ? `${(rate * 100).toFixed(1)}%` : '—'
+const EMPTY_RECORDS = []
+const EMPTY_TRENDS = []
+
+function formatDate(value) {
+  if (!value) return strings.operations.notRecorded
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString()
 }
 
-function formatChange(change) {
-  if (typeof change !== 'number' || !Number.isFinite(change)) return 'Not available'
-  const percentagePoints = change * 100
-  return `${percentagePoints > 0 ? '+' : ''}${percentagePoints.toFixed(1)} percentage points`
+function printBrief() {
+  const clean = () => document.body.classList.remove('print-operations-brief')
+  document.body.classList.add('print-operations-brief')
+  window.addEventListener('afterprint', clean, { once: true })
+  window.print()
+  window.setTimeout(clean, 1000)
 }
 
-function displayLabel(value) {
-  return value ? String(value).replaceAll('_', ' ') : 'Not available'
-}
-
-function TrendChart({ series, selectedIndex }) {
-  const points = series.map((point, index) => ({ ...point, sourceIndex: index }))
-    .filter((point) => typeof point.smoothedRate === 'number' && Number.isFinite(point.smoothedRate))
-  if (!points.length) return <div className="chart-empty">No numeric trend points are available for this locality.</div>
-
-  const values = points.flatMap((point) => [point.smoothedRate, point.ciLow, point.ciHigh])
-    .filter((value) => typeof value === 'number' && Number.isFinite(value))
-  const padding = Math.max((Math.max(...values) - Math.min(...values)) * 0.15, 0.02)
-  const minRate = Math.max(0, Math.min(...values) - padding)
-  const maxRate = Math.min(1, Math.max(...values) + padding)
-  const width = 720
-  const height = 220
-  const inset = 24
-  const range = maxRate - minRate || 1
-  const x = (index) => inset + index * ((width - inset * 2) / Math.max(points.length - 1, 1))
-  const y = (rate) => height - inset - ((rate - minRate) / range) * (height - inset * 2)
-  const line = points.map((point, index) => `${index ? 'L' : 'M'} ${x(index)} ${y(point.smoothedRate)}`).join(' ')
-  const hasIntervals = points.every((point) =>
-    typeof point.ciLow === 'number' && Number.isFinite(point.ciLow)
-    && typeof point.ciHigh === 'number' && Number.isFinite(point.ciHigh))
-  const intervalArea = hasIntervals
-    ? [
-      ...points.map((point, index) => `${x(index)},${y(point.ciHigh)}`),
-      ...points.map((point, index) => {
-        const reverseIndex = points.length - index - 1
-        return `${x(reverseIndex)},${y(points[reverseIndex].ciLow)}`
-      }),
-    ].join(' ')
-    : ''
-
-  return (
-    <div className="dashboard-trend-chart">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="12-week smoothed unmet-need trend">
-        {hasIntervals && <polygon points={intervalArea} fill="#0f766e" fillOpacity=".13" />}
-        <path d={line} fill="none" stroke="#0f766e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {points.map((point, index) => (
-          <circle
-            key={point.date}
-            cx={x(index)}
-            cy={y(point.smoothedRate)}
-            r={point.sourceIndex === selectedIndex ? '7' : '4'}
-            fill={point.sourceIndex === selectedIndex ? '#e47823' : '#0f766e'}
-          >
-            <title>{point.date}: {formatRate(point.smoothedRate)}, {formatRate(point.ciLow)}–{formatRate(point.ciHigh)}, {point.responseCount ?? '—'} responses</title>
-          </circle>
-        ))}
-      </svg>
-      <div className="trend-chart-labels"><span>{points[0].date}</span><span>{points[points.length - 1].date}</span></div>
+function InboxRow({ record, onUpdate, onFlag }) {
+  const [status, setStatus] = useState(String(record.status || 'OPEN').toUpperCase())
+  const [resolutionNote, setResolutionNote] = useState(record.resolutionNote || '')
+  const [busy, setBusy] = useState(false)
+  async function saveStatus() {
+    setBusy(true)
+    await onUpdate(record, { status, resolutionNote })
+    setBusy(false)
+  }
+  return <article className="operations-inbox-card">
+    <div className="operations-inbox-head"><div><strong>{record.submissionRef || `#${record.id}`}</strong><span>{record.locality || strings.operations.localityUnavailable} · {formatDate(record.createdAt || record.timestamp)}</span></div><span className="operations-status">{status.replaceAll('_', ' ')}</span></div>
+    {record.feedback && <p className="operations-feedback">{record.feedback}</p>}
+    <div className="operations-row-actions">
+      <label>{strings.operations.status}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option></select></label>
+      <label className="operations-resolution">{strings.operations.resolutionNote}<textarea rows="2" maxLength="1000" value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)}/></label>
+      <button type="button" className="button button-outline" disabled={String(record.reviewStatus).toUpperCase() === 'FLAGGED'} onClick={() => onFlag(record)}><Flag size={15}/>{String(record.reviewStatus).toUpperCase() === 'FLAGGED' ? strings.operations.alreadyFlagged : strings.operations.flag}</button>
+      <button type="button" className="button button-primary" disabled={busy || (status === 'RESOLVED' && !resolutionNote.trim())} onClick={saveStatus}>{busy ? strings.operations.saving : strings.operations.saveStatus}</button>
     </div>
-  )
-}
-
-function LocalityBreakdown({ locality }) {
-  const need = locality.need || {}
-  const context = locality.context || {}
-  const barrierShares = Object.entries(need.barrierShares || {})
-  const supportRequests = context.topSupportRequests || []
-
-  return (
-    <article className="chart-card dashboard-locality-card">
-      <div className="dashboard-section-heading">
-        <div><span className="eyebrow">Selected locality</span><h2>{locality.name}</h2></div>
-        <span className={`need-status-badge ${need.status === 'INSUFFICIENT_DATA' ? 'is-sparse' : ''}`}>
-          {displayLabel(need.band || need.status)}
-        </span>
-      </div>
-      {need.status === 'INSUFFICIENT_DATA' && <p className="sparse-data-note">There is not enough survey data to estimate a reliable unmet-need rate. Treat this locality as sparse, not as zero need.</p>}
-
-      <div className="dashboard-need-grid">
-        <div><span>Status</span><strong>{displayLabel(need.status)}</strong></div>
-        <div><span>Responses</span><strong>{need.count ?? '—'}</strong></div>
-        <div><span>Effective sample size</span><strong>{need.effectiveN ?? '—'}</strong></div>
-        <div><span>Smoothed unmet-need rate</span><strong>{formatRate(need.smoothedRate)}</strong></div>
-        <div><span>Confidence interval</span><strong>{formatRate(need.ciLow)} – {formatRate(need.ciHigh)}</strong></div>
-        <div><span>Confidence</span><strong>{displayLabel(need.confidence)}</strong></div>
-        <div><span>Band</span><strong>{displayLabel(need.band)}</strong></div>
-        <div><span>Average travel minutes</span><strong>{need.avgTravelMinutes ?? '—'}</strong></div>
-      </div>
-
-      <div className="dashboard-context-section">
-        <h3>Community context</h3>
-        <div className="dashboard-need-grid">
-          <div><span>Respondents</span><strong>{context.respondentCount ?? '—'}</strong></div>
-          <div><span>Context status</span><strong>{displayLabel(context.status)}</strong></div>
-          <div><span>Awareness gap share</span><strong>{formatRate(context.awarenessGapShare)}</strong></div>
-          <div><span>No facility reported</span><strong>{formatRate(context.noFacilityReportedShare)}</strong></div>
-        </div>
-        {supportRequests.length > 0 && (
-          <div className="dashboard-data-list">
-            <h4>Top support requests</h4>
-            <div className="tag-list">{supportRequests.map((item) => (
-              <span className="gap-tag" key={item.supportPreference}>
-                {displayLabel(item.supportPreference)} · {formatRate(item.share)}
-              </span>
-            ))}</div>
-          </div>
-        )}
-      </div>
-
-      {barrierShares.length > 0 && (
-        <div className="dashboard-data-list">
-          <h3>Barrier shares</h3>
-          <div className="tag-list">{barrierShares.map(([barrier, share]) => (
-            <span className="gap-tag" key={barrier}>{displayLabel(barrier)} · {formatRate(share)}</span>
-          ))}</div>
-        </div>
-      )}
-    </article>
-  )
+  </article>
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth()
-  const [includeDemo, setIncludeDemo] = useState(false)
-  const [summary, setSummary] = useState(null)
-  const [summaryState, setSummaryState] = useState('loading')
-  const [localities, setLocalities] = useState([])
-  const [localitiesState, setLocalitiesState] = useState('loading')
-  const [selectedName, setSelectedName] = useState('')
-  const [trend, setTrend] = useState(null)
-  const [trendState, setTrendState] = useState('idle')
-  const [trendError, setTrendError] = useState('')
-  const [selectedTrendIndex, setSelectedTrendIndex] = useState(0)
+  const { user, openLoginModal } = useAuth()
+  const { includeDemo } = useDemo()
+  const showToast = useToast()
+  const canManage = user && ['NGO', 'ADMIN'].includes(user.role)
+  const [activeTab, setActiveTab] = useState('inbox')
+  const [records, setRecords] = useState([])
+  const [inboxPending, setInboxPending] = useState(true)
+  const [inboxError, setInboxError] = useState('')
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [flaggedOnly, setFlaggedOnly] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
-  const [error, setError] = useState('')
-  const canExport = user && ['NGO', 'ADMIN'].includes(user.role)
+  const [briefLocalityName, setBriefLocalityName] = useState('')
+  const [briefOpen, setBriefOpen] = useState(false)
+  const [preparedOn] = useState(() => new Date().toLocaleDateString())
+  const localitiesQuery = useLocalities(includeDemo)
+  const trendsQuery = useAllTrends(12, includeDemo)
+  const localities = localitiesQuery.data || EMPTY_RECORDS
+  const trends = trendsQuery.data?.localities || EMPTY_TRENDS
+  const alerts = useMemo(() => calculateOperationalAlerts(localities, trends), [localities, trends])
+  const filteredRecords = useMemo(() => filterInbox(records, { search, status, flaggedOnly }), [flaggedOnly, records, search, status])
+  const briefLocality = localities.find((item) => item.name === briefLocalityName)
 
   useEffect(() => {
-    let active = true
-    getV2Summary({ includeDemo }).then((data) => {
-      if (!active) return
-      setSummary(data)
-      setSummaryState('ready')
-    }).catch((requestError) => {
-      if (!active) return
-      setError(requestError.message || 'Unable to load the v2 analytics summary.')
-      setSummaryState('error')
-    })
-    return () => { active = false }
-  }, [includeDemo, refreshKey])
+    if (!canManage) return undefined
+    const controller = new AbortController()
+    apiRequest('/api/surveys', { signal: controller.signal }).then((payload) => setRecords(unwrapCollection(payload)))
+      .catch((error) => { if (error.name !== 'AbortError') setInboxError(error.message || strings.operations.inboxError) })
+      .finally(() => { if (!controller.signal.aborted) setInboxPending(false) })
+    return () => controller.abort()
+  }, [canManage, refreshKey])
 
-  useEffect(() => {
-    let active = true
-    getV2Localities({ includeDemo }).then((data) => {
-      if (!active) return
-      setLocalities(data)
-      setLocalitiesState('ready')
-      setSelectedName((current) => data.some((locality) => locality.name === current)
-        ? current
-        : data[0]?.name || '')
-      setTrendState(data.length ? 'loading' : 'idle')
-    }).catch((requestError) => {
-      if (!active) return
-      setError(requestError.message || 'Unable to load locality analytics.')
-      setLocalitiesState('error')
-    })
-    return () => { active = false }
-  }, [includeDemo, refreshKey])
-
-  useEffect(() => {
-    let active = true
-    if (!selectedName) return () => { active = false }
-    getV2LocalityTrend(selectedName, { weeks: 12, includeDemo }).then((data) => {
-      if (!active) return
-      const series = [...(data.series || [])].sort((a, b) => a.date.localeCompare(b.date))
-      setTrend({ ...data, series })
-      setSelectedTrendIndex(Math.max(0, series.length - 1))
-      setTrendState(series.length ? 'ready' : 'empty')
-      setTrendError('')
-    }).catch((requestError) => {
-      if (!active) return
-      setTrendError(requestError.message || 'Unable to load the locality trend.')
-      setTrendState('error')
-    })
-    return () => { active = false }
-  }, [selectedName, includeDemo, refreshKey])
-
-  const selectedLocality = localities.find((locality) => locality.name === selectedName)
-  const series = trend?.series || []
-  const selectedWeek = series[selectedTrendIndex]
-  const kpis = [
-    { label: 'Localities mapped', value: summary?.localityCount },
-    { label: 'Survey responses', value: summary?.responseCount },
-    { label: 'City-wide unmet need', value: formatRate(summary?.cityWideRate) },
-    { label: 'Top barrier', value: displayLabel(summary?.topBarrier) },
-    { label: 'Insufficient-data localities', value: summary?.insufficientDataLocalities },
-  ]
-
-  function changeIncludeDemo(event) {
-    setIncludeDemo(event.target.checked)
-    setSummaryState('loading')
-    setLocalitiesState('loading')
-    setTrend(null)
-    setTrendState(selectedName ? 'loading' : 'idle')
-    setTrendError('')
-    setError('')
+  async function runAction(task, successMessage) {
+    try {
+      await task()
+      showToast(successMessage)
+      setInboxError('')
+      setInboxPending(true)
+      setRefreshKey((value) => value + 1)
+      return true
+    } catch (error) {
+      showToast(error.message || strings.operations.actionError)
+      return false
+    }
   }
 
-  function selectLocality(event) {
-    setSelectedName(event.target.value)
-    setTrend(null)
-    setSelectedTrendIndex(0)
-    setTrendState(event.target.value ? 'loading' : 'idle')
-    setTrendError('')
+  function reloadInbox() {
+    setInboxError('')
+    setInboxPending(true)
+    setRefreshKey((value) => value + 1)
   }
 
-  function refreshDashboard() {
-    setError('')
-    setSummaryState('loading')
-    setLocalitiesState('loading')
-    setTrend(null)
-    setTrendState(selectedName ? 'loading' : 'idle')
-    setTrendError('')
-    setRefreshKey((current) => current + 1)
+  function updateRecord(record, payload) {
+    return runAction(() => apiRequest(`/api/surveys/${encodeURIComponent(record.id)}/status`, { method: 'PATCH', body: JSON.stringify(payload) }), strings.operations.statusUpdated)
+  }
+
+  function toggleFlag(record) {
+    return runAction(() => apiRequest(`/api/surveys/${encodeURIComponent(record.id)}/flag`, { method: 'POST' }), strings.operations.flagged)
   }
 
   async function exportCsv(event) {
     event.preventDefault()
-    if (fromDate && toDate && fromDate > toDate) {
-      setExportError('The From Date must be on or before the To Date.')
-      return
-    }
+    if (fromDate && toDate && fromDate > toDate) { setExportError(strings.operations.dateRangeError); return }
     setExporting(true)
     setExportError('')
     try {
-      const query = queryString({ includeDemo, fromDate, toDate })
-      const csv = await apiRequest(`/api/analytics/export/csv${query}`)
+      const csv = await apiRequest(`/api/analytics/export/csv${queryString({ includeDemo, fromDate, toDate })}`)
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -257,117 +134,31 @@ export default function DashboardPage() {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
-    } catch (requestError) {
-      setExportError(requestError.message || 'CSV export could not be downloaded.')
-    } finally {
-      setExporting(false)
-    }
+      showToast(strings.operations.exportReady)
+    } catch (error) { setExportError(error.message || strings.operations.exportError) }
+    finally { setExporting(false) }
   }
 
-  return (
-    <section className="page-shell page-section analytics-page">
-      <header className="page-heading dashboard-heading">
-        <span className="eyebrow">Community health &amp; NGO analytics</span>
-        <h1>Community insights dashboard</h1>
-        <p>V2 locality-level unmet-need estimates, confidence, and community context.</p>
-      </header>
+  if (!canManage) return <section className="page-shell page-section operations-page"><div className="restricted-card"><ShieldAlert size={26}/><h1>{strings.operations.loginTitle}</h1><p>{strings.operations.loginDescription}</p><button type="button" className="button button-primary" onClick={openLoginModal}>{strings.camps.login}</button></div></section>
 
-      <div className="dashboard-v2-toolbar">
-        <label className="dashboard-demo-toggle">
-          <input type="checkbox" checked={includeDemo} onChange={changeIncludeDemo} />
-          <span>Include demo data</span>
-        </label>
-        {includeDemo && <span className="demo-included-banner compact-banner">Demo records are included in these estimates.</span>}
-      </div>
-      {error && <div className="inline-alert" role="alert">{error}</div>}
+  return <section className="page-shell page-section operations-page">
+    <header className="page-heading"><span className="eyebrow">{strings.operations.eyebrow}</span><h1>{strings.operations.title}</h1><p>{strings.operations.description}</p>{includeDemo && <DemoChip/>}</header>
+    <div className="operations-tabs" role="tablist" aria-label={strings.operations.title}>{[['inbox', strings.operations.inbox], ['alerts', strings.operations.alerts], ['exports', strings.operations.exports]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)}>{label}</button>)}</div>
 
-      <div className="dashboard-section-heading">
-        <div><span className="eyebrow">All localities</span><h2>At a glance</h2></div>
-        {canExport && <button className="button button-outline" onClick={() => document.getElementById('dashboard-csv-from')?.focus()} type="button"><Download size={16} /> Export CSV</button>}
-      </div>
-      <div className="kpi-grid dashboard-v2-kpis">
-        {kpis.map((item) => (
-          <article className="kpi-card" key={item.label}>
-            <span>{item.label}</span>
-            {summaryState === 'loading' ? <i className="kpi-skeleton" /> :
-              summaryState === 'error' ? <strong className="kpi-unavailable">Unavailable</strong> :
-                <strong>{typeof item.value === 'number' ? item.value.toLocaleString() : item.value}</strong>}
-          </article>
-        ))}
-      </div>
+    {activeTab === 'inbox' && <section role="tabpanel" aria-label={strings.operations.inbox}>
+      <div className="operations-filters"><label className="operations-search"><Search size={16}/><input aria-label={strings.operations.searchInbox} placeholder={strings.operations.searchInbox} value={search} onChange={(event) => setSearch(event.target.value)}/></label><div className="operations-status-filters" role="group" aria-label={strings.operations.filterStatus}>{[['', strings.operations.allStatuses], ['OPEN', strings.operations.openStatus], ['IN_PROGRESS', strings.operations.inProgressStatus], ['RESOLVED', strings.operations.resolvedStatus]].map(([value, label]) => <button key={value || 'all'} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{label}</button>)}</div><label className="operations-check"><input type="checkbox" checked={flaggedOnly} onChange={(event) => setFlaggedOnly(event.target.checked)}/>{strings.operations.flaggedOnly}</label><button type="button" className="button button-outline" onClick={reloadInbox}><RotateCw size={15}/>{strings.operations.refresh}</button></div>
+      <WakingUpMessage isPending={inboxPending}/>
+      {inboxPending ? <div className="operations-inbox-list">{[1, 2, 3].map((item) => <div className="operations-inbox-card" key={item}><Skeleton width="45%"/><Skeleton width="90%"/></div>)}</div> : inboxError ? <ErrorState title={strings.operations.inboxError} message={inboxError} onRetry={reloadInbox}/> : filteredRecords.length ? <div className="operations-inbox-list">{filteredRecords.map((record) => <InboxRow key={record.id || record.submissionRef} record={record} onUpdate={updateRecord} onFlag={toggleFlag}/>)}</div> : <div className="ui-empty"><h2>{strings.operations.inboxEmpty}</h2><p>{strings.operations.inboxEmptyDescription}</p></div>}
+    </section>}
 
-      <section className="dashboard-locality-section">
-        <div className="dashboard-section-heading">
-          <div><span className="eyebrow">Locality detail</span><h2>Unmet need &amp; context</h2></div>
-          <label className="dashboard-locality-select">Select locality
-            <select value={selectedName} onChange={selectLocality} disabled={localitiesState !== 'ready' || !localities.length}>
-              <option value="">Choose a locality</option>
-              {localities.map((locality) => <option value={locality.name} key={locality.name}>{locality.name}</option>)}
-            </select>
-          </label>
-        </div>
-        {localitiesState === 'loading' ? <div className="loading-panel" role="status">Loading v2 locality data…</div> :
-          localitiesState === 'error' ? <div className="empty-panel"><h2>Locality data unavailable</h2><p>Try refreshing the dashboard.</p></div> :
-            selectedLocality ? <LocalityBreakdown locality={selectedLocality} /> :
-              <div className="empty-panel"><h2>No locality data available</h2><p>The selected data set has no localities to display.</p></div>}
-      </section>
+    {activeTab === 'alerts' && <section role="tabpanel" aria-label={strings.operations.alerts} className="operations-alert-list">
+      {localitiesQuery.isPending || trendsQuery.isPending ? <div className="operations-inbox-card"><Skeleton width="60%"/><Skeleton width="90%"/></div> : localitiesQuery.isError || trendsQuery.isError ? <ErrorState title={strings.operations.alertError} message={strings.operations.alertErrorDescription} onRetry={() => { localitiesQuery.refetch(); trendsQuery.refetch() }}/> : alerts.length ? alerts.map((alert, index) => <article key={`${alert.type}-${alert.locality}-${index}`} className="operations-alert-card"><span className="operations-alert-icon"><TrendingUp size={18}/></span><div><strong>{alert.type === 'RISING_NEED' ? strings.operations.risingNeed : strings.operations.sparseData}</strong><p>{alert.type === 'RISING_NEED' ? strings.operations.risingNeedDetail.replace('{points}', (alert.change4w * 100).toFixed(1)) : strings.operations.sparseDataDetail.replace('{count}', String(alert.responseCount))}</p></div><Link to={`/map?locality=${encodeURIComponent(alert.locality)}&demo=${includeDemo ? '1' : '0'}`}>{alert.locality}</Link></article>) : <div className="ui-empty"><h2>{strings.operations.noAlerts}</h2><p>{strings.operations.noAlertsDescription}</p></div>}
+    </section>}
 
-      {selectedLocality && (
-        <section className="dashboard-trend-section">
-          <div className="dashboard-section-heading">
-            <div><span className="eyebrow">Weekly snapshots</span><h2>12-week unmet-need trend</h2></div>
-            <p className="trend-change">4-week change <strong>{formatChange(trend?.change4w)}</strong></p>
-          </div>
-          <article className="chart-card">
-            {trendState === 'loading' ? <div className="chart-empty">Loading locality trend…</div> :
-              trendState === 'error' ? <div className="inline-alert" role="alert">{trendError}</div> :
-                trendState === 'empty' ? <div className="chart-empty">No trend snapshots are available for this locality.</div> :
-                  <>
-                    <TrendChart series={series} selectedIndex={selectedTrendIndex} />
-                    {selectedWeek && (
-                      <div className="selected-week-card">
-                        <div><span>Selected week</span><strong>{selectedWeek.date}</strong></div>
-                        <div><span>Smoothed rate</span><strong>{formatRate(selectedWeek.smoothedRate)}</strong></div>
-                        <div><span>Confidence band</span><strong>{formatRate(selectedWeek.ciLow)} – {formatRate(selectedWeek.ciHigh)}</strong></div>
-                        <div><span>Responses</span><strong>{selectedWeek.responseCount ?? '—'}</strong></div>
-                      </div>
-                    )}
-                    {series.length > 0 && (
-                      <label className="week-range-control">
-                        <span>Scrub through weeks</span>
-                        <input
-                          type="range"
-                          min="0"
-                          max={series.length - 1}
-                          step="1"
-                          value={selectedTrendIndex}
-                          disabled={series.length < 2}
-                          onChange={(event) => setSelectedTrendIndex(Number(event.target.value))}
-                        />
-                        <span>{selectedWeek?.date || 'No week selected'}</span>
-                      </label>
-                    )}
-                  </>}
-          </article>
-        </section>
-      )}
-
-      {canExport && (
-        <form className="dashboard-export-form" onSubmit={exportCsv}>
-          <div><span className="eyebrow">CSV report</span><h2>Export aggregated analytics</h2><p>Date range applies to the CSV export; v2 dashboard figures show current aggregates.</p></div>
-          <label>From date<input id="dashboard-csv-from" type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label>
-          <label>To date<input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setToDate(event.target.value)} /></label>
-          <button className="button button-outline" type="submit" disabled={exporting}>{exporting ? 'Preparing CSV…' : 'Download CSV'} <Download size={15} /></button>
-          {exportError && <p className="dashboard-alert" role="alert">{exportError}</p>}
-        </form>
-      )}
-
-      <div className="dashboard-refresh">
-        <span>Analytics are fetched live from the SwasthyaSetu backend.</span>
-        <button type="button" className="text-button" onClick={refreshDashboard}>
-          <RotateCw size={13} /> Refresh dashboard
-        </button>
-      </div>
-    </section>
-  )
+    {activeTab === 'exports' && <section role="tabpanel" aria-label={strings.operations.exports} className="operations-export-grid">
+      <form className="operations-export-card" onSubmit={exportCsv}><span className="eyebrow">{strings.operations.csvEyebrow}</span><h2>{strings.operations.csvTitle}</h2><p>{strings.operations.csvDescription}</p><label>{strings.operations.fromDate}<input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)}/></label><label>{strings.operations.toDate}<input type="date" min={fromDate || undefined} value={toDate} onChange={(event) => setToDate(event.target.value)}/></label><button type="submit" className="button button-primary" disabled={exporting}>{exporting ? strings.operations.preparing : strings.operations.downloadCsv}<Download size={16}/></button>{exportError && <p role="alert" className="form-error">{exportError}</p>}</form>
+      <div className="operations-export-card"><span className="eyebrow">{strings.operations.briefEyebrow}</span><h2>{strings.operations.briefTitle}</h2>{localitiesQuery.isPending ? <Skeleton width="80%"/> : localitiesQuery.isError ? <ErrorState title={strings.operations.alertError} message={strings.operations.alertErrorDescription} onRetry={() => localitiesQuery.refetch()}/> : <><label>{strings.operations.selectLocality}<select value={briefLocalityName} onChange={(event) => setBriefLocalityName(event.target.value)}><option value="">{strings.operations.chooseLocality}</option>{localities.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label><button type="button" className="button button-outline" disabled={!briefLocality} onClick={() => { setBriefOpen(true); window.setTimeout(printBrief, 0) }}><Printer size={16}/>{strings.operations.printBrief}</button></>}</div>
+      {briefOpen && briefLocality && <article className="operations-print-brief"><div>{includeDemo && <DemoChip/>}<span>{strings.operations.prepared} {preparedOn}</span></div><h1>{briefLocality.name}</h1><p>{strings.operations.needRate}: {briefLocality.need?.status === 'OK' ? percent(briefLocality.need.smoothedRate) : strings.operations.notEnoughResponses}</p><p>{strings.operations.responses}: {briefLocality.need?.count ?? strings.operations.notRecorded}</p><p>{strings.operations.confidence}: {briefLocality.need?.confidence ?? strings.operations.notRecorded}</p><p>{strings.operations.briefCaution}</p></article>}
+    </section>}
+  </section>
 }

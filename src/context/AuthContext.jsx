@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
-import { apiRequest, clearStoredAuth, readStoredAuth, storeAuth } from '../api/client.js'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apiRequest, AUTH_EXPIRED_EVENT, clearStoredAuth, readStoredAuth, storeAuth } from '../api/client.js'
 import { AuthContext } from './AuthContext.js'
 
 function getAuthDetails(payload, credentials) {
@@ -19,6 +19,16 @@ export function AuthProvider({ children }) {
     return stored?.token ? stored : null
   })
   const [loginModalOpen, setLoginModalOpen] = useState(false)
+
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      clearStoredAuth()
+      setUser(null)
+      setLoginModalOpen(false)
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+  }, [])
 
   const login = useCallback(async (credentials) => {
     const response = await apiRequest('/api/auth/login', {

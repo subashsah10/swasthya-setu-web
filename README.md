@@ -17,3 +17,7 @@ The app uses Tailwind CSS 4 through its official Vite plugin. Leaflet map tiles 
 
 - `npm run build` creates the production bundle.
 - `npm run lint` runs Oxlint.
+
+## Shareable view state
+
+The command palette copies the current route and query state, and makes the demo setting explicit with `demo=1` or `demo=0`. Map links can include `locality`, `layer`, `barrier`, `layers`, `week`, `compare`, and `tour`. Compare selection uses `l`. Camp workspace tabs use `tab`. Other active view filters are retained in the link unless their parameter name contains `token`, `password`, `secret`, or `authorization`.

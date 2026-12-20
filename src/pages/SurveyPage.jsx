@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, CheckCircle2, EyeOff, ShieldCheck } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Bus, CheckCircle2, CircleHelp, Clock3, Eye, EyeOff, HeartHandshake, Hospital, Info, Languages, MapPin, Pill, ShieldCheck, Stethoscope, Wallet } from 'lucide-react'
 import { getSurveyLocalities, submitSurveyV2 } from '../api/client.js'
 import { branchingRules, surveyDone, surveyIntro, surveyQuestions } from '../survey/surveyConfig.js'
+import { clearSurveyDraft, readSurveyDraft, saveSurveyDraft } from '../features/surveyDraft.js'
+import { useDemo } from '../context/DemoContext.js'
+import { strings } from '../strings.js'
+
+const optionIcons = { true: CheckCircle2, false: CircleHelp, COST: Wallet, DISTANCE: MapPin, TRANSPORT: Bus, NO_FACILITY: Hospital, LONG_WAIT: Clock3, DONT_KNOW_WHERE: Info, LANGUAGE: Languages, FEAR_STIGMA: Eye, OTHER: HeartHandshake, UNDER_15: Clock3, FROM_15_TO_30: Clock3, FROM_31_TO_60: Clock3, OVER_60: Clock3, GOVERNMENT_HOSPITAL: Hospital, PHC: Hospital, CHC: Hospital, PRIVATE_HOSPITAL_CLINIC: Hospital, NONE_NEARBY: MapPin, NOT_SURE: CircleHelp, FREE_CHECKUP_CAMPS: Stethoscope, AFFORDABLE_MEDICINES: Pill, MOBILE_MEDICAL_CAMPS: Stethoscope, MORE_NEARBY_CENTRES: Hospital, AWARENESS_PROGRAMS: Info, BETTER_TRANSPORT: Bus, YES: CheckCircle2, NO: CircleHelp }
 
 function createSubmissionId() {
   const cryptoApi = globalThis.crypto
@@ -81,12 +87,18 @@ function getSubmissionError(error) {
 }
 
 export default function SurveyPage() {
+  const [searchParams] = useSearchParams()
+  const { includeDemo } = useDemo()
+  const [initialDraft] = useState(readSurveyDraft)
   const [localities, setLocalities] = useState([])
   const [localityError, setLocalityError] = useState('')
   const [isLoadingLocalities, setIsLoadingLocalities] = useState(true)
-  const [answers, setAnswers] = useState(createInitialAnswers)
-  const [started, setStarted] = useState(false)
-  const [stepIndex, setStepIndex] = useState(0)
+  const [answers, setAnswers] = useState(() => {
+    const initial = createInitialAnswers()
+    return { ...initial, ...(initialDraft?.answers || {}), clientSubmissionId: initialDraft?.answers?.clientSubmissionId || initial.clientSubmissionId }
+  })
+  const [started, setStarted] = useState(initialDraft?.started || false)
+  const [stepIndex, setStepIndex] = useState(initialDraft?.stepIndex || 0)
   const [fieldError, setFieldError] = useState('')
   const [submissionError, setSubmissionError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -98,8 +110,13 @@ export default function SurveyPage() {
     () => surveyQuestions.filter((question) => questionIsVisible(question, answers)),
     [answers],
   )
-  const currentQuestion = visibleQuestions[stepIndex]
-  const isLastQuestion = stepIndex === visibleQuestions.length - 1
+  const activeStepIndex = Math.max(0, Math.min(stepIndex, visibleQuestions.length - 1))
+  const currentQuestion = visibleQuestions[activeStepIndex]
+  const isLastQuestion = activeStepIndex === visibleQuestions.length - 1
+
+  useEffect(() => {
+    if (started && !submissionComplete) saveSurveyDraft({ answers, started, stepIndex: activeStepIndex })
+  }, [activeStepIndex, answers, started, submissionComplete])
 
   async function loadLocalities(signal) {
     try {
@@ -120,6 +137,10 @@ export default function SurveyPage() {
     getSurveyLocalities({ signal: controller.signal })
       .then((results) => {
         setLocalities(results)
+        const requestedLocality = searchParams.get('locality')
+        if (requestedLocality && results.some((locality) => locality.name === requestedLocality)) {
+          setAnswers((current) => current.locality ? current : { ...current, locality: requestedLocality })
+        }
         if (results.length === 0) setLocalityError('No localities are available right now. Please try again later.')
       })
       .catch((error) => {
@@ -131,7 +152,7 @@ export default function SurveyPage() {
         if (!controller.signal.aborted) setIsLoadingLocalities(false)
       })
     return () => controller.abort()
-  }, [])
+  }, [searchParams])
 
   function updateAnswer(name, value) {
     setAnswers((current) => ({ ...current, [name]: value }))
@@ -195,11 +216,11 @@ export default function SurveyPage() {
   function goBack() {
     setFieldError('')
     setSubmissionError('')
-    if (stepIndex === 0) {
+    if (activeStepIndex === 0) {
       setStarted(false)
       return
     }
-    setStepIndex((current) => current - 1)
+    setStepIndex(activeStepIndex - 1)
   }
 
   async function submitResponse() {
@@ -215,6 +236,7 @@ export default function SurveyPage() {
     try {
       const response = await submitSurveyV2(buildSubmissionPayload(answers), { signal: controller.signal })
       if (!response?.submissionRef) throw new Error('The server did not return a submission reference.')
+      clearSurveyDraft()
       setSubmissionRef(response.submissionRef)
       setSubmissionComplete(true)
     } catch (error) {
@@ -237,6 +259,7 @@ export default function SurveyPage() {
   }
 
   function submitAnotherResponse() {
+    clearSurveyDraft()
     setAnswers(createInitialAnswers())
     setStarted(false)
     setStepIndex(0)
@@ -345,6 +368,7 @@ export default function SurveyPage() {
                 aria-describedby={fieldError ? 'survey-field-error' : undefined}
                 aria-invalid={Boolean(fieldError)}
               />
+              {(() => { const Icon = optionIcons[String(option.value)] || Stethoscope; return <Icon className="survey-option-icon" size={18} aria-hidden="true"/> })()}
               <span>{option.label}</span>
             </label>
           )
@@ -378,13 +402,14 @@ export default function SurveyPage() {
             <span>{surveyDone.referenceLabel}</span>
             <strong>{submissionRef}</strong>
           </div>
+          <Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(answers.locality)}&demo=${includeDemo ? '1' : '0'}`}>{strings.survey.areaLink}</Link>
           <button className="button button-outline min-h-11" onClick={submitAnotherResponse} type="button">
             {surveyDone.anotherLabel}
           </button>
         </div>
       ) : !started ? (
         <div className="form-card grid gap-5">
-          <h2 className="text-2xl font-semibold text-slate-900">{surveyIntro.title}</h2>
+          <h2 className="survey-intro-title text-2xl font-semibold">{surveyIntro.title}</h2>
           <p className="text-base text-slate-600">{surveyIntro.duration}</p>
           <button className="button button-primary button-large min-h-11 w-full sm:w-fit" onClick={() => setStarted(true)} type="button">
             {surveyIntro.startLabel} <ArrowRight size={17} />
@@ -404,26 +429,26 @@ export default function SurveyPage() {
           />
 
           <div className="grid gap-2" aria-label="Survey progress">
-            <div className="flex items-center justify-between text-sm font-medium text-slate-700">
-              <span>Question {stepIndex + 1} of {visibleQuestions.length}</span>
-              <span>{Math.round(((stepIndex + 1) / visibleQuestions.length) * 100)}%</span>
+            <div className="survey-progress-heading flex items-center justify-between text-sm font-medium text-slate-700">
+              <span>Question {activeStepIndex + 1} of {visibleQuestions.length}</span>
+              <span className="survey-progress-ring" style={{ '--survey-progress': `${((activeStepIndex + 1) / visibleQuestions.length) * 100}%` }} role="img" aria-label={`${Math.round(((activeStepIndex + 1) / visibleQuestions.length) * 100)}% complete`}><span>{Math.round(((activeStepIndex + 1) / visibleQuestions.length) * 100)}%</span></span>
             </div>
             <div
               className="h-2 overflow-hidden rounded-full bg-slate-200"
               role="progressbar"
               aria-valuemin={1}
               aria-valuemax={visibleQuestions.length}
-              aria-valuenow={stepIndex + 1}
-              aria-label={`Question ${stepIndex + 1} of ${visibleQuestions.length}`}
+              aria-valuenow={activeStepIndex + 1}
+              aria-label={`Question ${activeStepIndex + 1} of ${visibleQuestions.length}`}
             >
               <div
                 className="h-full rounded-full bg-teal-700 transition-all"
-                style={{ width: `${((stepIndex + 1) / visibleQuestions.length) * 100}%` }}
+                style={{ width: `${((activeStepIndex + 1) / visibleQuestions.length) * 100}%` }}
               />
             </div>
           </div>
 
-          <fieldset className="grid gap-4 border-0 p-0">
+          <fieldset key={currentQuestion.id} className="survey-question-panel grid gap-4 border-0 p-0">
             <legend className="text-xl font-semibold leading-snug text-slate-900 sm:text-2xl">
               {currentQuestion.label}
               {!currentQuestion.optional && <span className="text-red-700" aria-hidden="true"> *</span>}
@@ -431,6 +456,8 @@ export default function SurveyPage() {
             </legend>
             {renderQuestion(currentQuestion)}
           </fieldset>
+
+          <p className="survey-draft-note" role="status">{strings.survey.draftSaved}</p>
 
           {fieldError && <p id="survey-field-error" className="text-sm font-medium text-red-700" role="alert">{fieldError}</p>}
           {submissionError && <p className="text-sm font-medium text-red-700" role="alert">{submissionError}</p>}
