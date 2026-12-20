@@ -23,6 +23,8 @@ export const strings = {
     localityStory: 'Locality story',
     storyComingNext: 'Locality story coming next.',
     mapLayers: 'Map layers',
+    legend: 'Legend',
+    resetView: 'Reset view',
     catchmentRings: 'Catchment rings',
     facilities: 'Facilities',
     camps: 'Camps',

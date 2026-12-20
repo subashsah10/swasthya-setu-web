@@ -3,6 +3,7 @@ import { buildGaugeIcon } from '../../features/explore/gaugeIcon.js'
 import { readMapUrlState, selectLocalityInUrl, updateMapUrlState } from '../../features/explore/urlState.js'
 import { mapTileConfig } from '../../features/explore/tiles.js'
 import { selectNonOverlappingLabels } from '../../features/explore/markerLabels.js'
+import { computeFitPadding, computeGaugeOffsets, leafletControlBottomOffset } from '../../features/explore/mapLayout.js'
 
 describe('Explore map gauge markers', () => {
   it('renders an accessible rate and solid ring for an OK locality', () => {
@@ -93,11 +94,61 @@ describe('Explore marker label layout', () => {
     expect(visible.has('Devanahalli')).toBe(false)
   })
 
-  it('keeps a label away from another locality gauge percentage', () => {
+  it('keeps the selected locality label visible over nearby gauge space', () => {
     const visible = selectNonOverlappingLabels([
       { name: 'Avalahalli', x: 100, y: 100 },
       { name: 'Yelahanka', x: 100, y: 150 },
     ], 11, 'Avalahalli')
+    expect(visible.has('Avalahalli')).toBe(true)
+  })
+
+  it('keeps the higher priority label when locality labels collide', () => {
+    const visible = selectNonOverlappingLabels([
+      { name: 'Avalahalli', x: 100, y: 100, rank: 4 },
+      { name: 'Yelahanka', x: 102, y: 100, rank: 2 },
+      { name: 'Whitefield', x: 240, y: 100, rank: 3 },
+    ], 11)
+    expect(visible.has('Yelahanka')).toBe(true)
     expect(visible.has('Avalahalli')).toBe(false)
+    expect(visible.has('Whitefield')).toBe(true)
+  })
+
+  it('always shows selected and hovered labels, even below the normal zoom threshold', () => {
+    const visible = selectNonOverlappingLabels(nearby, 8, 'Avalahalli', 'Yelahanka')
+    expect(visible.has('Avalahalli')).toBe(true)
+    expect(visible.has('Yelahanka')).toBe(true)
+  })
+})
+
+describe('Explore map framing', () => {
+  it('computes fit padding from measured map overlays', () => {
+    const padding = computeFitPadding(
+      { left: 0, top: 0, right: 1000, bottom: 800, width: 1000, height: 800 },
+      [
+        { left: 100, top: 8, right: 900, bottom: 62, width: 800, height: 54 },
+        { left: 0, top: 744, right: 1000, bottom: 800, width: 1000, height: 56 },
+        { left: 800, top: 0, right: 1000, bottom: 800, width: 200, height: 800 },
+      ],
+    )
+    expect(padding.paddingTopLeft).toEqual([20, 82])
+    expect(padding.paddingBottomRight).toEqual([220, 76])
+  })
+
+  it('offsets crowded low zoom gauges and leaves true coordinates available', () => {
+    const points = [
+      { name: 'Avalahalli', x: 100, y: 100, radius: 34 },
+      { name: 'Yelahanka', x: 110, y: 104, radius: 34 },
+      { name: 'Whitefield', x: 280, y: 100, radius: 34 },
+    ]
+    const offsets = computeGaugeOffsets(points, 10)
+    expect(offsets.has('Avalahalli')).toBe(true)
+    expect(offsets.has('Yelahanka')).toBe(true)
+    expect(offsets.has('Whitefield')).toBe(false)
+    expect(computeGaugeOffsets(points, 11).size).toBe(0)
+    expect(points[0]).toMatchObject({ x: 100, y: 100 })
+  })
+
+  it('places Leaflet attribution and scale controls above the 56px timeline row', () => {
+    expect(leafletControlBottomOffset(56, 8)).toBe(64)
   })
 })

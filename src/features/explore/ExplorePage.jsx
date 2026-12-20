@@ -1,7 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Activity, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Circle as CircleIcon, GitCompareArrows, HeartPulse, Hospital, MapPin, PanelRightClose, PanelRightOpen, Pill, Presentation, Search, Stethoscope, X } from 'lucide-react'
-import { Circle as LeafletCircle, MapContainer, Marker, Popup, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
+import { Activity, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Circle as CircleIcon, GitCompareArrows, HeartPulse, Hospital, LocateFixed, MapPin, PanelRightClose, PanelRightOpen, Pill, Presentation, Search, Stethoscope, X } from 'lucide-react'
+import { Circle as LeafletCircle, MapContainer, Marker, Polyline, Popup, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { strings } from '../../strings.js'
@@ -20,6 +20,7 @@ import { buildPresentTour } from '../homeModel.js'
 import { copyShareableView } from '../shareableState.js'
 import { mapTileConfig } from './tiles.js'
 import { selectNonOverlappingLabels } from './markerLabels.js'
+import { computeFitPadding, computeGaugeOffsets, leafletControlBottomOffset } from './mapLayout.js'
 import { LocalityStory } from './LocalityStory.jsx'
 import { Timeline } from './Timeline.jsx'
 import { SegmentedControl } from '../../ui/SegmentedControl.jsx'
@@ -34,14 +35,29 @@ const EMPTY_LOCALITIES = []
 const EMPTY_TRENDS = []
 const localityParam = (params) => params.get('locality')
 
-function MapViewport({ localities, selected, hoveredName, layoutKey, onLabelVisibilityChange }) {
+function MapViewport({ localities, selected, hoveredName, layoutKey, resetVersion, overlayRefs, onLabelVisibilityChange, onGaugeOffsetsChange }) {
   const map = useMap()
   useEffect(() => {
     const visible = localities.filter(hasCoordinates)
     if (!visible.length) return
-    const bounds = L.latLngBounds(visible.map(({ latitude, longitude }) => [latitude, longitude]))
-    map.fitBounds(bounds, { padding: [52, 52], maxZoom: 12 })
-  }, [map, localities])
+    let frame = 0
+    const fit = () => {
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => {
+        const mapRect = map.getContainer().getBoundingClientRect()
+        const rects = Object.values(overlayRefs).map((ref) => ref.current?.getBoundingClientRect()).filter(Boolean)
+        const padding = computeFitPadding(mapRect, rects, 44)
+        const bounds = L.latLngBounds(visible.map(({ latitude, longitude }) => [latitude, longitude]))
+        map.fitBounds(bounds, { ...padding, maxZoom: 12 })
+      })
+    }
+    fit()
+    const observed = [map.getContainer(), ...Object.values(overlayRefs).map((ref) => ref.current).filter(Boolean)]
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    observed.forEach((element) => observer?.observe(element))
+    window.addEventListener('resize', fit)
+    return () => { window.cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('resize', fit) }
+  }, [layoutKey, localities, map, overlayRefs, resetVersion])
   useEffect(() => {
     if (!selected || !hasCoordinates(selected)) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -53,14 +69,17 @@ function MapViewport({ localities, selected, hoveredName, layoutKey, onLabelVisi
       const zoom = map.getZoom()
       const points = localities.filter(hasCoordinates).map((place) => {
         const point = map.latLngToContainerPoint([place.latitude, place.longitude])
-        return { name: place.name, x: point.x, y: point.y }
+        const rank = localities.indexOf(place) + 1
+        const radius = Math.max(20, Math.min(34, 18 + Math.sqrt(Math.max(0, place.need?.count || 0)) * 1.15))
+        return { name: place.name, x: point.x, y: point.y, rank, radius }
       })
       onLabelVisibilityChange(selectNonOverlappingLabels(points, zoom, selected?.name, hoveredName))
+      onGaugeOffsetsChange(computeGaugeOffsets(points, zoom))
     }
-    map.on('zoomend moveend', updateView)
+    map.on('zoomend moveend resize', updateView)
     updateView()
-    return () => { map.off('zoomend moveend', updateView) }
-  }, [hoveredName, localities, map, onLabelVisibilityChange, selected?.name])
+    return () => { map.off('zoomend moveend resize', updateView) }
+  }, [hoveredName, localities, map, onGaugeOffsetsChange, onLabelVisibilityChange, selected?.name])
   useEffect(() => {
     let frame = window.requestAnimationFrame(() => map.invalidateSize({ pan: false }))
     const timer = window.setTimeout(() => {
@@ -126,9 +145,12 @@ function campPosition(camp, camps, locality) {
   return [latitude, longitude]
 }
 
-function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, onHover, showLabel }) {
+function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, onHover, showLabel, visualOffset }) {
+  const map = useMap()
   const markerRef = useRef(null)
   const [icon] = useState(() => buildGaugeIcon(locality, false, metric, true))
+  const truePosition = [locality.latitude, locality.longitude]
+  const visualPosition = visualOffset ? map.unproject(map.project(truePosition).add([visualOffset.x, visualOffset.y])) : truePosition
   useEffect(() => {
     const element = markerRef.current?.getElement()
     const gauge = element?.querySelector('.need-gauge')
@@ -150,10 +172,13 @@ function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, on
     element.setAttribute('aria-label', label)
     element.setAttribute('title', label)
   }, [locality, metric, selected])
-  return <Marker ref={markerRef} position={[locality.latitude, locality.longitude]} icon={icon} opacity={opacity} keyboard title={locality.name} eventHandlers={{ click: onSelect, mouseover: () => onHover(locality.name), mouseout: () => onHover('') }}>
-    <Popup><strong>{locality.name}</strong><br/>{metric.available ? `${formatMetricValue(metric)} ${metric.label}` : strings.explore.insufficientLegend}<br/>{locality.need?.count ?? 0} {strings.explore.responsesWord}</Popup>
-    {showLabel && <Tooltip permanent direction="bottom" offset={[0, 70]} className="locality-marker-label">{locality.name}</Tooltip>}
-  </Marker>
+  return <>
+    {visualOffset && <Polyline positions={[truePosition, visualPosition]} pathOptions={{ color: '#586c75', weight: 1, opacity: 0.72, interactive: false, dashArray: '2 3' }}/>}
+    <Marker ref={markerRef} position={visualPosition} icon={icon} opacity={opacity} keyboard title={locality.name} eventHandlers={{ click: onSelect, mouseover: () => onHover(locality.name), mouseout: () => onHover('') }}>
+      <Popup><strong>{locality.name}</strong><br/>{metric.available ? `${formatMetricValue(metric)} ${metric.label}` : strings.explore.insufficientLegend}<br/>{locality.need?.count ?? 0} {strings.explore.responsesWord}</Popup>
+      {showLabel && <Tooltip permanent direction="bottom" offset={[0, 70]} className="locality-marker-label">{locality.name}</Tooltip>}
+    </Marker>
+  </>
 }
 
 function LayerControls({ layer, barrier, barrierOptions, onLayerChange, onBarrierChange, overlays, onToggleOverlay, resourceCount, campCount }) {
@@ -234,7 +259,15 @@ export default function ExplorePage() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackSpeed, setPlaybackSpeed] = useState(1)
   const [tourStep, setTourStep] = useState(0)
+  const [resetVersion, setResetVersion] = useState(0)
+  const [gaugeOffsets, setGaugeOffsets] = useState(() => new Map())
+  const [legendOpen, setLegendOpen] = useState(false)
   const storyRef = useRef(null)
+  const topbarRef = useRef(null)
+  const panelRef = useRef(null)
+  const legendRef = useRef(null)
+  const timelineRef = useRef(null)
+  const overlayRefs = useMemo(() => ({ topbar: topbarRef, panel: panelRef, legend: legendRef, timeline: timelineRef }), [])
   const { user } = useAuth()
   const showToast = useToast()
   const localityQuery = useLocalities(includeDemo)
@@ -285,6 +318,8 @@ export default function ExplorePage() {
   const fetching = localityQuery.isFetching || resourceQuery.isFetching || campQuery.isFetching || summaryQuery.isFetching || trendQuery.isFetching
   const error = localityQuery.error
   const tourModel = useMemo(() => buildPresentTour(localities, trendEntries, recommendationsQuery.data?.recommendations?.[0] || null, plannerRole), [localities, plannerRole, recommendationsQuery.data, trendEntries])
+
+  const reportGaugeOffsets = useMemo(() => (offsets) => setGaugeOffsets(offsets), [])
 
   function metricForMap(locality) {
     if (isHistoricalWeek && layer !== 'need') return unavailableMetric(layer)
@@ -433,16 +468,19 @@ export default function ExplorePage() {
     return () => window.removeEventListener('keydown', clearOnEscape)
   }, [params, setParams])
 
-  return <section className={`explore-workspace${collapsed ? ' panel-collapsed' : ''}`} aria-label={strings.explore.mapAriaLabel}>
+  return <section className={`explore-workspace${collapsed ? ' panel-collapsed' : ''}${mobileSnap === 'peek' ? ' snap-peek' : ` snap-${mobileSnap}`}`} aria-label={strings.explore.mapAriaLabel}>
     <div className="explore-map-area">
-      <div className="explore-map-header"><span className="explore-live-indicator"><i/> {strings.explore.mapContext}</span><span>{summaryQuery.data?.generatedAt ? `${strings.explore.updated} ${relativeTime(summaryQuery.data.generatedAt)}` : ''}</span><WakingUpMessage isPending={fetching}/><Link className="explore-present-button" to={`?tour=1&demo=${includeDemo ? '1' : '0'}`}><Presentation size={15}/>{strings.home.present}</Link></div>
-      <LayerControls layer={layer} barrier={activeBarrier} barrierOptions={barrierOptions} onLayerChange={changeLayer} onBarrierChange={changeBarrier} overlays={overlays} onToggleOverlay={toggleOverlay} resourceCount={mappedResources.length} campCount={mappableCamps.length}/>
+      <div className="explore-topbar" ref={topbarRef}>
+        <div className="explore-map-header"><span className="explore-live-indicator"><i/> {strings.explore.mapContext}</span><span>{summaryQuery.data?.generatedAt ? `${strings.explore.updated} ${relativeTime(summaryQuery.data.generatedAt)}` : ''}</span><WakingUpMessage isPending={fetching}/><Link className="explore-present-button" to={`?tour=1&demo=${includeDemo ? '1' : '0'}`}><Presentation size={15}/>{strings.home.present}</Link></div>
+        <LayerControls layer={layer} barrier={activeBarrier} barrierOptions={barrierOptions} onLayerChange={changeLayer} onBarrierChange={changeBarrier} overlays={overlays} onToggleOverlay={toggleOverlay} resourceCount={mappedResources.length} campCount={mappableCamps.length}/>
+        <button type="button" className="explore-reset-view" onClick={() => setResetVersion((value) => value + 1)}><LocateFixed size={15}/>{strings.explore.resetView}</button>
+      </div>
       <div className="explore-overlay-status">
         <OverlayStatus enabled={overlays.has('facilities')} query={resourceQuery} loadingText={strings.explore.layerLoading} errorText={strings.explore.resourcesError} emptyText={strings.explore.noResourceLocations} hasItems={mappedResources.length > 0}/>
         <OverlayStatus enabled={overlays.has('camps')} query={campQuery} loadingText={strings.explore.layerLoading} errorText={strings.explore.campsError} emptyText={strings.explore.noCampLocations} hasItems={mappableCamps.length > 0}/>
       </div>
-      {pending && !localityQuery.data ? <div className="explore-map-skeleton" aria-label="Loading map"><Skeleton width="100%" height="100%"/></div> : error && !localityQuery.data ? <div className="explore-map-error"><ErrorState message={error.message} onRetry={() => localityQuery.refetch()}/></div> : <MapContainer center={[13.02, 77.6]} zoom={10} zoomControl={false} scrollWheelZoom keyboard className="explore-leaflet" aria-label={strings.explore.metricMapAriaLabel}>
-        <MapViewport localities={localities} selected={selected} hoveredName={hovered} layoutKey={`${collapsed}-${mobileSnap}`} onLabelVisibilityChange={setVisibleLabels}/><MapTiles/><ZoomControl position="bottomright"/><ScaleControl position="bottomright"/>
+      {pending && !localityQuery.data ? <div className="explore-map-skeleton" aria-label="Loading map"><Skeleton width="100%" height="100%"/></div> : error && !localityQuery.data ? <div className="explore-map-error"><ErrorState message={error.message} onRetry={() => localityQuery.refetch()}/></div> : <MapContainer center={[13.02, 77.6]} zoom={10} zoomControl={false} scrollWheelZoom keyboard className="explore-leaflet" aria-label={strings.explore.metricMapAriaLabel} style={{ '--explore-control-bottom': `${leafletControlBottomOffset()}px` }}>
+        <MapViewport localities={localities} selected={selected} hoveredName={hovered} layoutKey={`${collapsed}-${mobileSnap}`} resetVersion={resetVersion} overlayRefs={overlayRefs} onLabelVisibilityChange={setVisibleLabels} onGaugeOffsetsChange={reportGaugeOffsets}/><MapTiles/><ZoomControl position="bottomright"/><ScaleControl position="bottomright"/>
         {overlays.has('rings') && ordered.filter(hasCoordinates).map((locality) => {
           const temporalLocality = temporalByName.get(locality.name) || locality
           const metric = metricForMap(temporalLocality)
@@ -459,12 +497,17 @@ export default function ExplorePage() {
         {temporalLocalities.filter(hasCoordinates).map((locality) => {
           const metric = metricForMap(locality)
           const match = filteredNames.has(locality.name)
-          return <AnimatedGaugeMarker key={locality.name} locality={locality} selected={selected?.name === locality.name} metric={metric} opacity={match ? 1 : 0.22} onSelect={() => selectLocality(locality)} onHover={setHovered} showLabel={visibleLabels.has(locality.name)}/>
+          return <AnimatedGaugeMarker key={locality.name} locality={locality} selected={selected?.name === locality.name} metric={metric} opacity={match ? 1 : 0.22} onSelect={() => selectLocality(locality)} onHover={setHovered} showLabel={visibleLabels.has(locality.name)} visualOffset={gaugeOffsets.get(locality.name)}/>
         })}
       </MapContainer>}
       {isHistoricalWeek && layer !== 'need' && <p className="explore-layer-history-note">{strings.explore.historicalLayerNote}</p>}
-      <div className="explore-map-legend"><span className="explore-current-legend">{layer === 'barrier' ? barrierLabel(activeBarrier) : layer === 'travel' ? strings.explore.typicalTravel : layer === 'awareness' ? strings.explore.layerAwareness : strings.explore.layerNeed}</span><span><i className="legend-gradient"/>{layer === 'travel' ? `0–${maxTravel} ${strings.explore.minutes}` : strings.explore.rateScale}</span><span><i className="legend-dashed"/>{strings.explore.lowConfidence}</span><span><i className="legend-no-data"/>{strings.explore.insufficientLegend}</span><span><i className="legend-size" aria-hidden="true"/>{strings.explore.responseRing}</span><button type="button" title={strings.explore.markerMapDescription}><CircleIcon size={14}/> {strings.explore.howToRead}</button></div>
-      <Timeline dates={weekDates} selectedDate={selectedWeek} latestDate={latestDate} query={trendQuery} isPlaying={isPlaying} onPlayPause={togglePlayback} speed={playbackSpeed} onSpeedChange={(value) => setPlaybackSpeed(value)} onSelectDate={selectWeek} onLive={showLiveWeek} onRetry={() => trendQuery.refetch()}/>
+      <div className="explore-legend-control" ref={legendRef}>
+        <button type="button" className="explore-legend-toggle" aria-expanded={legendOpen} aria-controls="explore-map-legend" onClick={() => setLegendOpen((value) => !value)}><CircleIcon size={15}/>{strings.explore.legend}</button>
+        {legendOpen && <div className="explore-map-legend" id="explore-map-legend" role="group" aria-label={strings.explore.legend}>
+          <span className="explore-current-legend">{layer === 'barrier' ? barrierLabel(activeBarrier) : layer === 'travel' ? strings.explore.typicalTravel : layer === 'awareness' ? strings.explore.layerAwareness : strings.explore.layerNeed}</span><span><i className="legend-gradient"/>{layer === 'travel' ? `0–${maxTravel} ${strings.explore.minutes}` : strings.explore.rateScale}</span><span><i className="legend-dashed"/>{strings.explore.lowConfidence}</span><span><i className="legend-no-data"/>{strings.explore.insufficientLegend}</span><span><i className="legend-size" aria-hidden="true"/>{strings.explore.responseRing}</span><span className="explore-legend-help" title={strings.explore.markerMapDescription}>{strings.explore.howToRead}</span>
+        </div>}
+      </div>
+      <Timeline ref={timelineRef} dates={weekDates} selectedDate={selectedWeek} latestDate={latestDate} query={trendQuery} isPlaying={isPlaying} onPlayPause={togglePlayback} speed={playbackSpeed} onSpeedChange={(value) => setPlaybackSpeed(value)} onSelectDate={selectWeek} onLive={showLiveWeek} onRetry={() => trendQuery.refetch()}/>
       {tourActive && <section className="present-tour" role="dialog" aria-modal="false" aria-labelledby="present-tour-title">
         <button type="button" className="present-tour-exit" onClick={exitPresentTour} aria-label={strings.home.tourExit}><X size={17}/></button>
         {tourModel.disabled ? <><h2 id="present-tour-title">{strings.home.tourDisabledTitle}</h2><p>{tourModel.message}</p><button type="button" onClick={exitPresentTour}>{strings.home.tourExit}</button></> : <>
@@ -476,7 +519,7 @@ export default function ExplorePage() {
         </>}
       </section>}
     </div>
-    <aside className={`explore-panel${collapsed ? ' is-collapsed' : ''}${mobileSnap !== 'peek' ? ` snap-${mobileSnap}` : ''}`}>
+    <aside ref={panelRef} className={`explore-panel${collapsed ? ' is-collapsed' : ''}${mobileSnap !== 'peek' ? ` snap-${mobileSnap}` : ''}`}>
       <div className="explore-panel-head"><div><span className="explore-eyebrow">{strings.explore.signals}</span><h1>{strings.explore.title}</h1></div><button type="button" className="explore-collapse" aria-label={collapsed ? strings.explore.openPanel : strings.explore.collapsePanel} onClick={() => setCollapsed((value) => !value)}>{collapsed ? <PanelRightOpen size={18}/> : <PanelRightClose size={18}/>}</button><button type="button" className="explore-close-story" aria-label={strings.explore.closeStory} onClick={() => selectLocality(null)}><X size={18}/></button></div>
       <div className="explore-mobile-snaps"><span className="explore-sheet-handle" aria-hidden="true"/><button type="button" aria-pressed={mobileSnap === 'peek'} onClick={() => setMobileSnap('peek')}>{strings.explore.mobileList}</button><button type="button" aria-pressed={mobileSnap === 'half'} onClick={() => setMobileSnap('half')}>{strings.explore.mobileHalf}</button><button type="button" aria-pressed={mobileSnap === 'full'} onClick={() => setMobileSnap('full')}>{strings.explore.mobileFull}</button></div>
       <label className="explore-search"><Search size={16}/><input aria-label={strings.explore.searchLabel} placeholder={strings.explore.search} value={search} onChange={(event) => setSearch(event.target.value)}/>{search && <button type="button" aria-label={strings.explore.clearSearch} onClick={() => setSearch('')}><X size={14}/></button>}</label>
