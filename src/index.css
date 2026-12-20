@@ -122,18 +122,18 @@ h1, h2, h3, h4 { color: var(--slate-900); margin: 0; line-height: 1.2; }
 .note-top { top: 22px; right: -4px; }.note-bottom { bottom: 8px; left: -5px; }
 
 .stats-section { border-bottom: 1px solid var(--border); background: var(--surface); }
-.stats-strip-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 15px; }
+.stats-strip-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 18px; }
 .summary-demo-toggle { display: inline-flex; align-items: center; gap: 7px; color: #647782; font-size: 10px; cursor: pointer; }
 .summary-demo-toggle input { width: 14px; height: 14px; margin: 0; accent-color: var(--teal); }
-.stats-grid { min-height: 100px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; }
+.stats-grid { min-height: 112px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; }
 .stat-item { padding: 18px 24px; min-width: 0; border-right: 1px solid var(--border); display: grid; gap: 7px; }
 .stat-item:first-child { padding-left: 0; }.stat-item:last-of-type { border: 0; }
 .stat-label { color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
 .stat-value { color: var(--text); font-size: 23px; line-height: 1.15; font-weight: 750; letter-spacing: -.6px; }
 .stat-text-value { font-size: 14px; letter-spacing: 0; }
 .stat-muted { color: #96a4ad; font-size: 14px; font-weight: 500; }
-.stat-skeleton { height: 22px; width: 74px; border-radius: 5px; background: linear-gradient(90deg, #eff4f4, #e4eeeb, #eff4f4); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
-.stats-message { grid-column: 1/-1; color: #9b573d; font-size: 11px; padding-bottom: 12px; }
+.stat-skeleton { height: 22px; width: 74px; border-radius: 5px; background: linear-gradient(90deg, var(--surface-muted), var(--border), var(--surface-muted)); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+.stats-message { grid-column: 1/-1; color: var(--critical-text); font-size: 11px; padding-bottom: 12px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 .impact-feed-section { padding-top: 58px; padding-bottom: 58px; }
@@ -211,17 +211,24 @@ h1, h2, h3, h4 { color: var(--slate-900); margin: 0; line-height: 1.2; }
 .admin-tool-localities > div:first-child { display: flex; align-items: center; gap: 10px; }
 @keyframes survey-question-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) { .survey-question-panel { animation: none; } }
-.home-hero { background: linear-gradient(115deg, var(--brand-50), var(--surface) 58%, var(--surface-muted)); }
+.home-hero { isolation: isolate; background: linear-gradient(115deg, color-mix(in srgb, var(--brand-50) 82%, var(--surface)), var(--surface) 58%, var(--surface-muted)); }
+.home-hero::before { display: none; }
+.home-hero .eyebrow, .stats-strip-heading .eyebrow, .home-focus-section .eyebrow, .home-impact-teaser .eyebrow { color: var(--brand-600); }
+.home-hero .hero-inner { gap: clamp(28px, 4.5vw, 55px); }
+.home-hero .hero-copy { min-width: 0; }
+.home-hero .hero-actions { gap: 10px 12px; }
+.home-hero .hero-actions > .button { min-height: 48px; }
+.home-hero .hero-actions .button-text:disabled { background: var(--surface-muted); color: var(--text-muted); cursor: not-allowed; opacity: 1; }
 .home-hero .hero-copy h1 { color: var(--text); }
 .home-hero .hero-title-sub, .home-hero .hero-description { color: var(--text-muted); }
-.home-constellation-card { position: relative; z-index: 1; width: 100%; min-height: 390px; display: grid; grid-template-rows: auto 1fr auto; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-lg); padding: 18px; }
+.home-constellation-card { position: relative; z-index: 1; width: 100%; min-height: 390px; display: grid; grid-template-rows: auto 1fr auto; border: 1px solid var(--border); border-radius: 22px; background: var(--surface-raised); box-shadow: var(--shadow-sm); padding: 20px; }
 .home-constellation-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-muted); font-size: 11px; font-weight: 800; }
 .home-constellation-heading > span { display: flex; align-items: center; gap: 7px; }
 .home-constellation-heading i { width: 7px; height: 7px; border-radius: 50%; background: var(--low); box-shadow: 0 0 0 4px color-mix(in srgb, var(--low) 16%, transparent); }
 .home-constellation { position: relative; min-height: 310px; margin: 14px 0 8px; overflow: hidden; border-radius: 16px; background: radial-gradient(ellipse at center, var(--surface) 5%, var(--surface-muted)); }
-.home-constellation::before { content: ''; position: absolute; inset: 0; opacity: .12; background: repeating-linear-gradient(0deg, transparent 0 38px, var(--border) 39px 40px), repeating-linear-gradient(90deg, transparent 0 42px, var(--border) 43px 44px); }
+.home-constellation::before { content: ''; position: absolute; inset: 0; opacity: .07; background: repeating-linear-gradient(0deg, transparent 0 38px, var(--border) 39px 40px), repeating-linear-gradient(90deg, transparent 0 42px, var(--border) 43px 44px); }
 .home-constellation-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.home-constellation-lines path { fill: none; stroke: var(--brand-500); stroke-width: .45; stroke-dasharray: 1.3 1.4; opacity: .16; vector-effect: non-scaling-stroke; }
+.home-constellation-lines path { fill: none; stroke: var(--brand-500); stroke-width: .4; stroke-dasharray: 1.3 1.4; opacity: .09; vector-effect: non-scaling-stroke; }
 .home-gauge { position: absolute; z-index: 1; width: 62px; min-height: 70px; display: grid; justify-items: center; gap: 2px; transform: translate(-50%, -50%); color: var(--text); text-decoration: none; text-align: center; }
 .home-gauge svg { width: 48px; height: 48px; overflow: visible; filter: drop-shadow(0 2px 4px rgba(20, 43, 55, .2)); }
 .home-gauge circle { fill: var(--surface); stroke-width: 4; }
