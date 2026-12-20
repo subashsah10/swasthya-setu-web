@@ -1,5 +1,7 @@
 # SwasthyaSetu Web Command Center
 
+[![Web CI](https://github.com/subashsah10/swasthya-setu-web/actions/workflows/ci.yml/badge.svg)](https://github.com/subashsah10/swasthya-setu-web/actions/workflows/ci.yml)
+
 Community healthcare planning interface built with Vite and React. Summary analytics, localities, comparison profiles, camps, resources, authentication, survey submissions, CSV export, and administration use the Spring Boot REST API; dashboard and map data is not generated in the frontend.
 
 The Admin Command Center requires an active `ADMIN` session. NGO and Admin sessions can publish health camps; both roles can export aggregated analytics.

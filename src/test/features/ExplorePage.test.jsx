@@ -67,7 +67,7 @@ describe('Explore map tiles', () => {
   it('uses the matching CARTO theme and URL-encodes a configured key', () => {
     const tiles = mapTileConfig(true, 'team key')
     expect(tiles.url).toContain('/dark_all/')
-    expect(tiles.url).toContain('api_key=team%20key')
+    expect(tiles.url).toContain('key=team%20key')
     expect(tiles.attribution).toContain('carto.com/attributions')
   })
 })

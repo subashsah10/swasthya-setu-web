@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import { ErrorBoundary } from './ui/ErrorBoundary.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
+import RouteLoading from './ui/RouteLoading.jsx'
 
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 const CampsPage = lazy(() => import('./pages/CampsPage.jsx'))
@@ -19,7 +20,7 @@ const UiKitPage = lazy(() => import('./pages/UiKitPage.jsx'))
 export default function App() {
   return (
     <ErrorBoundary>
-      <Suspense fallback={<div className="page-shell page-section"><div className="loading-panel" role="status">Loading page…</div></div>}>
+      <Suspense fallback={<RouteLoading />}>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
