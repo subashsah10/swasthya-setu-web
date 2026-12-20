@@ -409,7 +409,7 @@ export default function SurveyPage() {
         </div>
       ) : !started ? (
         <div className="form-card grid gap-5">
-          <h2 className="text-2xl font-semibold text-slate-900">{surveyIntro.title}</h2>
+          <h2 className="survey-intro-title text-2xl font-semibold">{surveyIntro.title}</h2>
           <p className="text-base text-slate-600">{surveyIntro.duration}</p>
           <button className="button button-primary button-large min-h-11 w-full sm:w-fit" onClick={() => setStarted(true)} type="button">
             {surveyIntro.startLabel} <ArrowRight size={17} />

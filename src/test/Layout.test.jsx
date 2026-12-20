@@ -31,6 +31,25 @@ function renderLayout(role) {
 }
 
 describe('role-aware shell', () => {
+  it('defaults a new visitor to light mode', () => {
+    localStorage.removeItem('swasthya-theme')
+    document.documentElement.dataset.theme = 'dark'
+    const view = renderLayout(null)
+    expect(document.documentElement.dataset.theme).toBe('light')
+    view.unmount()
+    localStorage.removeItem('swasthya-theme')
+    document.documentElement.dataset.theme = 'light'
+  })
+
+  it('keeps a previously saved theme choice', () => {
+    localStorage.setItem('swasthya-theme', 'dark')
+    const view = renderLayout(null)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    view.unmount()
+    localStorage.removeItem('swasthya-theme')
+    document.documentElement.dataset.theme = 'light'
+  })
+
   it('shows Operations for NGO and not for public users', () => {
     const ngo = renderLayout('NGO')
     expect(within(ngo.container).getAllByText('Operations').length).toBeGreaterThan(0)
