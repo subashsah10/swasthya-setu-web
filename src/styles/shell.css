@@ -9,6 +9,7 @@
 .rail-account { margin-top: auto; border-top: 1px solid var(--border); padding: 8px; }
 .rail-account-button { width: 100%; }
 .top-bar { position: sticky; top: 0; z-index: var(--z-header); height: 64px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px); padding: 0 20px; }
+.demo-data-notice { height: 40px; display: flex; align-items: center; border-bottom: 1px solid #e8d486; background: #fff8df; color: #594600; padding: 0 20px; font-size: 12px; font-weight: 700; line-height: 1.3; }
 .top-bar-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .command-search { margin-left: auto; }
 .mobile-brand { display: none; align-items: center; gap: 8px; color: var(--text); }
@@ -20,6 +21,7 @@
 .icon-button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); }
 .icon-button:hover { background: var(--surface-muted); }
 .workspace-main { height: calc(100dvh - 64px); overflow: auto; }
+.workspace-main.has-demo-notice { height: calc(100dvh - 64px - 40px); }
 .workspace-main.home-main { height: auto; overflow: visible; }
 .workspace-page { height: 100%; }
 .workspace-panel { min-height: 100%; margin: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
@@ -35,10 +37,12 @@
   .desktop-rail { display: none; }
   .app-workspace { margin-left: 0; }
   .top-bar { height: 56px; padding: 0 12px; }
+  .demo-data-notice { padding: 0 12px; }
   .mobile-brand { display: inline-flex; }
   .desktop-search { display: none; }
   .command-search { display: grid; }
   .workspace-main { height: calc(100dvh - 56px - 64px); padding-bottom: 0; }
+  .workspace-main.has-demo-notice { height: calc(100dvh - 56px - 40px - 64px); }
   .workspace-main.home-main { height: auto; }
   .workspace-panel { margin: 8px; }
   .mobile-tabs { position: fixed; z-index: var(--z-bottom); inset: auto 0 0; height: 64px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--border); background: var(--surface); }

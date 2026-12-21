@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import L from 'leaflet'
 import { MapContainer, Marker, Popup, ScaleControl, TileLayer, Tooltip, ZoomControl, useMap } from 'react-leaflet'
 import { buildGaugeIcon } from './explore/gaugeIcon.js'
+import { mapTileConfig } from './explore/tiles.js'
 import { campTypeLabel } from '../lib/labels.js'
 import { strings } from '../strings.js'
 import './camp-planner.css'
@@ -46,8 +47,8 @@ export function CampPlannerMap({ recommendations = [], localities = [] }) {
 
   if (!mappedLocalities.length) return <div className="camp-plan-map-empty">{strings.camps.noCoordinates}</div>
   return <div className="camp-plan-map-wrap">
-    <MapContainer center={[center.latitude, center.longitude]} zoom={10} scrollWheelZoom keyboard aria-label={strings.camps.recommendationMap} className="camp-plan-map">
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>' url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"/>
+    <MapContainer center={[center.latitude, center.longitude]} zoom={10} scrollWheelZoom keyboard zoomControl={false} aria-label={strings.camps.recommendationMap} className="camp-plan-map">
+      <TileLayer {...mapTileConfig(document.documentElement.dataset.theme === 'dark')} detectRetina/>
       <FitRecommendations placesKey={placesKey}/><ZoomControl position="bottomright"/><ScaleControl position="bottomright"/>
       {mappedLocalities.filter((locality) => !recommendedNames.has(locality.name.toLowerCase())).map((locality) => <Marker key={`locality-${locality.name}`} position={[locality.latitude, locality.longitude]} icon={buildGaugeIcon(locality)} title={locality.name}><Tooltip>{locality.name}</Tooltip></Marker>)}
       {mappedRecommendations.map(({ recommendation, locality, rank }) => <Marker key={`recommendation-${rank}-${locality.name}`} position={[locality.latitude, locality.longitude]} icon={numberedPin(rank)} title={`${strings.camps.priority} ${rank}: ${locality.name}`}><Popup><strong>{strings.camps.priority} {rank}: {locality.name}</strong><br/>{campTypeLabel(recommendation.campType)}<br/>{strings.camps.approximateMapPosition}</Popup></Marker>)}

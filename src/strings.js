@@ -1,3 +1,8 @@
+const privacyContactEmail = String(import.meta.env.VITE_PRIVACY_CONTACT_EMAIL || '').trim()
+const privacyContactText = privacyContactEmail
+  ? `Privacy contact: ${privacyContactEmail}`
+  : 'Contact the team that shared this link to ask about your response.'
+
 export const strings = {
   appName: 'SwasthyaSetu',
   errors: {
@@ -16,6 +21,7 @@ export const strings = {
   signIn: 'NGO / Admin Login',
   demoData: 'Demo data',
   includeDemoData: 'Include demo data',
+  demoDataNotice: 'You are viewing sample data. Real community responses will replace it.',
   wakingUp: 'Server is waking up, this can take up to a minute',
   retry: 'Retry',
   explore: {
@@ -332,8 +338,9 @@ export const strings = {
   survey: {
     draftSaved: 'Draft saved on this device.',
     areaLink: 'See how your area is doing',
+    // Wording needs approval from a knowledgeable reviewer before the pilot.
     privacyNote: 'The survey does not ask for names, phone numbers or street addresses. Please do not include them in free text. Responses are stored indefinitely; only a project administrator can delete them.',
-    privacyContact: 'Privacy contact: sah857966@gmail.com',
+    privacyContact: privacyContactText,
   },
   operations: {
     eyebrow: 'NGO workspace', title: 'Operations', description: 'Review community reports, follow up on rising needs and export locality briefs.',
@@ -391,7 +398,7 @@ export const strings = {
     communityOutcome: 'Community outcomes', youSaidWeDid: 'You said, we did', seeImpact: 'See the impact timeline',
     toolkitEyebrow: 'A practical planning toolkit', toolkitTitle: 'Community insight for local action',
     toolkitDescription: 'Purpose-built to make reported needs easier to understand and act on responsibly.', explorePlatform: 'Explore the platform',
-    privacyTitle: 'Privacy and data', privacyText: 'The survey does not ask for names, phone numbers or street addresses. Please do not include them in free text. Responses are stored indefinitely; only a project administrator can delete them. Privacy contact: sah857966@gmail.com. Community summaries are shown with response counts and uncertainty.',
+    privacyTitle: 'Privacy and data', privacyText: `The survey does not ask for names, phone numbers or street addresses. Please do not include them in free text. Responses are stored indefinitely; only a project administrator can delete them. ${privacyContactEmail ? `${privacyContactText}.` : privacyContactText} Community summaries are shown with response counts and uncertainty.`,
     tourInsufficient: 'Present mode needs at least one locality with enough responses to show a supported estimate.',
     tourOverview: 'The map shows {count} localities. Use its filters and layers to explore the available community reports.',
     tourLocality: '{name} has the highest reported unmet need in this view at {rate}. This is an estimate from community responses.',
@@ -429,6 +436,7 @@ export const strings = {
     downBy: 'Down {points} points',
     upBy: 'Up {points} points',
     noChange: 'No change',
+    noClearChange: 'No clear change',
     changeUnavailable: 'Change not available',
     pending: 'Follow-up measurement pending',
     insufficient: 'Not enough data yet',

@@ -67,6 +67,9 @@ export default function Layout() {
   const location = useLocation()
   const { includeDemo, setIncludeDemo } = useDemo()
   const showToast = useToast()
+  const isSurveyPage = location.pathname === '/survey'
+  const canControlDemo = (user?.role === 'NGO' || user?.role === 'ADMIN') && !isSurveyPage
+  const showDemoNotice = includeDemo && !isSurveyPage
 
   useEffect(() => {
     const saved = localStorage.getItem('swasthya-theme')
@@ -136,13 +139,14 @@ export default function Layout() {
           <Link className="mobile-brand" to="/" aria-label="SwasthyaSetu home"><HeartPulse size={22} /><strong>SwasthyaSetu</strong></Link>
           <button type="button" className="icon-button command-search" aria-label={strings.palette.open} title={strings.palette.shortcut} onClick={() => setPaletteOpen(true)}><Search size={19} /></button>
           <div className="top-bar-actions">
-            <label className="demo-switch"><input type="checkbox" checked={includeDemo} onChange={(event) => setIncludeDemo(event.target.checked)} /><span>{strings.includeDemoData}</span></label>
+            {canControlDemo && <label className="demo-switch"><input type="checkbox" checked={includeDemo} onChange={(event) => setIncludeDemo(event.target.checked)} /><span>{strings.includeDemoData}</span></label>}
             {includeDemo && <DemoChip />}
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <button type="button" className="top-login" onClick={user ? logout : openLoginModal}>{user ? 'Logout' : strings.signIn}</button>
           </div>
         </header>
-        <main id="main-content" className={location.pathname === '/' ? 'workspace-main home-main' : 'workspace-main'}><Outlet /></main>
+        {showDemoNotice && <div className="demo-data-notice" role="note">{strings.demoDataNotice}</div>}
+        <main id="main-content" className={`workspace-main${location.pathname === '/' ? ' home-main' : ''}${showDemoNotice ? ' has-demo-notice' : ''}`}><Outlet /></main>
       </div>
       <nav className="mobile-tabs" aria-label="Mobile navigation">
         <NavLink to="/map"><Compass size={20} /><span>Explore</span></NavLink>

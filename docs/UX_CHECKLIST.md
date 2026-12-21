@@ -12,5 +12,7 @@
 - [ ] Print the locality brief and the camp plan.
 - [ ] Environment: VITE_API_BASE_URL and VITE_CARTO_API_KEY set for Production and Preview; backend CORS includes the production address; the CARTO key is restricted to the production domain.
 - [ ] Demo default turned off only when at least 20 real responses exist per displayed locality.
+- With `VITE_INCLUDE_DEMO_DEFAULT=true`, a public visitor sees sample-inclusive data pages, the “Demo data” chip, and the sample-data notice, but no demo checkbox. With `VITE_INCLUDE_DEMO_DEFAULT=false`, a public visitor sees real-only data pages with no chip or notice unless the link explicitly includes `?demo=1`; public visitors never see the checkbox. The survey never shows the checkbox or notice, and its locality list and submission are independent of this setting.
 - [ ] A knowledgeable reviewer has checked the privacy note, including indefinite retention, administrator deletion, and the contact email.
+- Wording needs approval from a knowledgeable reviewer before the pilot.
 - [ ] Rollback known: Vercel Instant Rollback.

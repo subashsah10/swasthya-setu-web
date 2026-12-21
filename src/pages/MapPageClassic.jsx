@@ -7,6 +7,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import { List, Map as MapIcon, MapPin, Search, X } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { getResources, getV2LocalityTrend, getV2Localities } from '../api/client.js'
+import { mapTileConfig } from '../features/explore/tiles.js'
 
 L.Icon.Default.mergeOptions({ iconRetinaUrl: markerIconRetina, iconUrl: markerIcon, shadowUrl: markerShadow })
 
@@ -273,7 +274,7 @@ export default function MapPageClassic() {
               {view === 'map' ? (
                 <MapContainer center={[13.02, 77.6]} zoom={10} scrollWheelZoom={false} className="leaflet-map" aria-label="Healthcare gap map">
                   <MapController locality={selected} />
-                  <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                  <TileLayer {...mapTileConfig(false)} detectRetina />
                   {filteredLocalities.filter(hasCoordinates).map((locality) => {
                     const band = getBand(locality)
                     const rate = locality.need?.smoothedRate

@@ -9,7 +9,7 @@ import { ToastProvider } from '../ui/Toast.jsx'
 vi.mock('../hooks/useData.js', () => ({ useLocalities: () => ({ data: [], isPending: false, isError: false }) }))
 afterEach(cleanup)
 
-function renderLayout(role) {
+function renderLayout(role, initialEntry = '/map?demo=1') {
   const auth = {
     user: role ? { role, email: 'test@example.org', organizationName: 'Test NGO' } : null,
     logout: () => {},
@@ -18,11 +18,11 @@ function renderLayout(role) {
     closeLoginModal: () => {},
   }
   return render(
-    <MemoryRouter initialEntries={['/map']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <DemoProvider>
         <ToastProvider>
         <AuthContext.Provider value={auth}>
-          <Routes><Route element={<Layout />}><Route path="/map" element={<h1>Explore</h1>} /></Route></Routes>
+          <Routes><Route element={<Layout />}><Route path="/map" element={<h1>Explore</h1>} /><Route path="/survey" element={<h1>Survey</h1>} /></Route></Routes>
         </AuthContext.Provider>
         </ToastProvider>
       </DemoProvider>
@@ -61,6 +61,22 @@ describe('role-aware shell', () => {
   it('shows Admin only for ADMIN', () => {
     const admin = renderLayout('ADMIN')
     expect(within(admin.container).getAllByText('Admin').length).toBeGreaterThan(0)
+  })
+
+  it('discloses demo data to visitors but only lets NGO and Admin accounts control it', () => {
+    const publicView = renderLayout(null)
+    expect(screen.getByText('You are viewing sample data. Real community responses will replace it.')).toBeInTheDocument()
+    expect(screen.getByText('Demo data')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Include demo data')).not.toBeInTheDocument()
+    publicView.unmount()
+
+    const ngo = renderLayout('NGO')
+    expect(screen.getByLabelText('Include demo data')).toBeInTheDocument()
+    ngo.unmount()
+
+    renderLayout('ADMIN', '/survey?demo=1')
+    expect(screen.queryByLabelText('Include demo data')).not.toBeInTheDocument()
+    expect(screen.queryByText('You are viewing sample data. Real community responses will replace it.')).not.toBeInTheDocument()
   })
 
   it('opens the command palette with Ctrl+K and closes with Escape', () => {
