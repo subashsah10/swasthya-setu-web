@@ -11,17 +11,18 @@ function readCache() {
   }
 }
 
-export function readPublicCache(name, includeDemo) {
+export function readPublicCache(name) {
   const cache = readCache()
-  const item = cache[`${name}:${includeDemo ? 'demo' : 'real'}`]
+  const item = cache[name] || cache[`${name}:real`]
   if (!item || !('data' in item)) return undefined
   return item.data
 }
 
-export function savePublicCache(name, includeDemo, data) {
+export function savePublicCache(name, data) {
   try {
     const cache = readCache()
-    cache[`${name}:${includeDemo ? 'demo' : 'real'}`] = { savedAt: Date.now(), data }
+    cache[name] = { savedAt: Date.now(), data }
+    delete cache[`${name}:demo`]
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache))
   } catch {
     // Storage failures should not prevent public data from loading.

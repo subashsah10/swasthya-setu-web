@@ -70,7 +70,7 @@ function ResourceCard({ resource }) {
         {resource.contactInfo && <p><Phone size={16} /><span>{resource.contactInfo}</span></p>}
       </div>
       <div className="resource-card-footer">
-        <div className="resource-meta">{resource.lastVerifiedDate && <span>Last verified {resource.lastVerifiedDate}</span>}{resource.demoData && <span className="tiny-badge demo-badge">Demo data</span>}</div>
+        <div className="resource-meta">{resource.lastVerifiedDate && <span>Last verified {resource.lastVerifiedDate}</span>}</div>
         <Link className="resource-map-link" to={`/map?locality=${encodeURIComponent(resource.locality || '')}`}>View on map <ArrowUpRight size={15} /></Link>
       </div>
     </article>

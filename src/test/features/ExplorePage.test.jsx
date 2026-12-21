@@ -34,7 +34,7 @@ describe('Explore selection URL', () => {
     const initial = new URLSearchParams('demo=1&layer=need')
     const selected = selectLocalityInUrl(initial, 'Harohalli')
     expect(selected.get('locality')).toBe('Harohalli')
-    expect(selected.get('demo')).toBe('1')
+    expect(selected.has('demo')).toBe(false)
     expect(new URLSearchParams(selected.toString()).get('locality')).toBe('Harohalli')
     expect(selectLocalityInUrl(selected, null).has('locality')).toBe(false)
   })
@@ -46,6 +46,7 @@ describe('Explore selection URL', () => {
       overlays: new Set(['rings', 'facilities', 'camps']),
     })
     expect(state.toString()).toContain('layer=barrier')
+    expect(state.has('demo')).toBe(false)
     expect(state.toString()).toContain('barrier=COST')
     expect(readMapUrlState(new URLSearchParams(state)).layer).toBe('barrier')
     expect([...readMapUrlState(new URLSearchParams(state)).overlays]).toEqual(['rings', 'facilities', 'camps'])

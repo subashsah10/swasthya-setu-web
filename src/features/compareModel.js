@@ -19,6 +19,7 @@ export function readCompareSelection(params, localities) {
 
 export function writeCompareSelection(params, names) {
   const next = new URLSearchParams(params)
+  next.delete('demo')
   const selected = [...new Set(names)].slice(0, 3)
   if (selected.length) next.set('l', selected.join(','))
   else next.delete('l')

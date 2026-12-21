@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Bus, CheckCircle2, CircleHelp, Clock3, Eye, EyeOff, HeartHandshake, Hospital, Info, Languages, MapPin, Pill, ShieldCheck, Stethoscope, Wallet } from 'lucide-react'
 import { getSurveyLocalities, submitSurveyV2 } from '../api/client.js'
 import { branchingRules, surveyDone, surveyIntro, surveyQuestions } from '../survey/surveyConfig.js'
 import { clearSurveyDraft, readSurveyDraft, saveSurveyDraft } from '../features/surveyDraft.js'
-import { useDemo } from '../context/DemoContext.js'
 import { strings } from '../strings.js'
 
 const optionIcons = { true: CheckCircle2, false: CircleHelp, COST: Wallet, DISTANCE: MapPin, TRANSPORT: Bus, NO_FACILITY: Hospital, LONG_WAIT: Clock3, DONT_KNOW_WHERE: Info, LANGUAGE: Languages, FEAR_STIGMA: Eye, OTHER: HeartHandshake, UNDER_15: Clock3, FROM_15_TO_30: Clock3, FROM_31_TO_60: Clock3, OVER_60: Clock3, GOVERNMENT_HOSPITAL: Hospital, PHC: Hospital, CHC: Hospital, PRIVATE_HOSPITAL_CLINIC: Hospital, NONE_NEARBY: MapPin, NOT_SURE: CircleHelp, FREE_CHECKUP_CAMPS: Stethoscope, AFFORDABLE_MEDICINES: Pill, MOBILE_MEDICAL_CAMPS: Stethoscope, MORE_NEARBY_CENTRES: Hospital, AWARENESS_PROGRAMS: Info, BETTER_TRANSPORT: Bus, YES: CheckCircle2, NO: CircleHelp }
@@ -51,6 +50,137 @@ function questionIsVisible(question, answers) {
   ))
 }
 
+function localitySearchUrl(query) {
+  const params = new URLSearchParams({ q: query, limit: '6', lat: '12.9716', lon: '77.5946' })
+  return `https://photon.komoot.io/api/?${params.toString()}`
+}
+
+function photonLocalityName(feature) {
+  const properties = feature?.properties || {}
+  return [properties.name, properties.city, properties.town, properties.village, properties.suburb, properties.district]
+    .find((part) => typeof part === 'string' && part.trim())?.trim() || ''
+}
+
+function LocalityCombobox({ value, localities, loading, error, onChange, onRetry }) {
+  const [query, setQuery] = useState(value || '')
+  const [open, setOpen] = useState(false)
+  const [remoteResult, setRemoteResult] = useState({ query: '', names: [] })
+  const [searching, setSearching] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(-1)
+  const inputRef = useRef(null)
+
+  const remoteOptions = useMemo(() => remoteResult.query === query.trim() ? remoteResult.names : [], [query, remoteResult])
+  useEffect(() => {
+    const search = query.trim()
+    if (!open || search.length < 2) return undefined
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      setSearching(true)
+      try {
+        const response = await fetch(localitySearchUrl(search), { signal: controller.signal })
+        if (!response.ok) throw new Error(`Photon request failed (${response.status})`)
+        const result = await response.json()
+        const names = (Array.isArray(result?.features) ? result.features : [])
+          .map(photonLocalityName).filter(Boolean)
+        setRemoteResult({ query: search, names: [...new Map(names.map((name) => [name.toLocaleLowerCase(), name])).values()] })
+      } catch (searchError) {
+        if (searchError.name !== 'AbortError') setRemoteResult({ query: search, names: [] })
+      } finally {
+        if (!controller.signal.aborted) setSearching(false)
+      }
+    }, 300)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [open, query])
+
+  const options = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase()
+    const localNames = localities.map((item) => item.name).filter((name) => !normalizedQuery || name.toLocaleLowerCase().includes(normalizedQuery))
+    const seen = new Set(localNames.map((name) => name.toLocaleLowerCase()))
+    const remoteNames = remoteOptions.filter((name) => !seen.has(name.toLocaleLowerCase()))
+    const exactMatch = [...localNames, ...remoteNames].some((name) => name.toLocaleLowerCase() === normalizedQuery)
+    return [
+      ...localNames.map((name) => ({ name, kind: 'local' })),
+      ...remoteNames.map((name) => ({ name, kind: 'remote' })),
+      ...(normalizedQuery && !exactMatch ? [{ name: query.trim(), kind: 'typed' }] : []),
+    ]
+  }, [localities, query, remoteOptions])
+
+  function choose(option) {
+    onChange(option.name)
+    setQuery(option.name)
+    setOpen(false)
+    setActiveIndex(-1)
+  }
+
+  function handleKeyDown(event) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setOpen(true)
+      setActiveIndex((index) => options.length ? (index < 0 ? 0 : (index + 1) % options.length) : -1)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setOpen(true)
+      setActiveIndex((index) => options.length ? (index < 0 ? options.length - 1 : (index - 1 + options.length) % options.length) : -1)
+    } else if (event.key === 'Enter' && open && options[activeIndex]) {
+      event.preventDefault()
+      choose(options[activeIndex])
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      setOpen(false)
+      setActiveIndex(-1)
+    }
+  }
+
+  return <div className="survey-locality-combobox">
+    <label className="sr-only" htmlFor="survey-locality">Locality</label>
+    <input
+      ref={inputRef}
+      id="survey-locality"
+      name="locality"
+      type="text"
+      role="combobox"
+      autoComplete="off"
+      aria-autocomplete="list"
+      aria-expanded={open}
+      aria-controls="survey-locality-options"
+      aria-activedescendant={open && options[activeIndex] ? `survey-locality-option-${activeIndex}` : undefined}
+      aria-describedby={error ? 'survey-field-error survey-locality-error' : 'survey-locality-hint'}
+      aria-invalid={Boolean(error)}
+      placeholder={loading ? strings.survey.localityLoading : strings.survey.localityPlaceholder}
+      value={query || value || ''}
+      onFocus={() => { setOpen(true); setActiveIndex(-1) }}
+      onClick={() => setOpen(true)}
+      onChange={(event) => { setQuery(event.target.value); setSearching(false); onChange(event.target.value); setOpen(true); setActiveIndex(-1) }}
+      onKeyDown={handleKeyDown}
+      onBlur={() => setOpen(false)}
+      className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 focus-visible:outline-teal-700"
+    />
+    <span className="sr-only" id="survey-locality-hint">{strings.survey.localityChooseHint}</span>
+    {open && <div className="survey-locality-options" id="survey-locality-options" role="listbox" aria-label={strings.survey.localityListLabel}>
+      {options.length ? options.map((option, index) => <div
+        id={`survey-locality-option-${index}`}
+        key={`${option.kind}-${option.name.toLocaleLowerCase()}`}
+        role="option"
+        aria-selected={index === activeIndex}
+        className={`survey-locality-option${index === activeIndex ? ' is-active' : ''}`}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => choose(option)}
+      >{option.kind === 'typed' ? strings.survey.localityUseTyped.replace('{locality}', option.name) : option.name}{option.kind === 'remote' && <span>{strings.survey.localityNearby}</span>}</div>) : <p className="survey-locality-no-results">{searching ? strings.survey.localitySearching : strings.survey.localityNoResults}</p>}
+      {searching && <span className="sr-only" role="status">{strings.survey.localitySearching}</span>}
+    </div>}
+    {error && <p className="sr-only" id="survey-locality-error">{error}</p>}
+    {loading && <p className="survey-locality-status" role="status">{strings.survey.localityLoading}</p>}
+    {error && <div className="flex flex-wrap items-center gap-3 text-sm text-red-700" role="alert">
+      <span>{error}</span>
+      <button type="button" className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-teal-700" onClick={onRetry}>Try again</button>
+    </div>}
+  </div>
+}
+
 function buildSubmissionPayload(answers) {
   const payload = {
     clientSubmissionId: answers.clientSubmissionId,
@@ -88,7 +218,6 @@ function getSubmissionError(error) {
 
 export default function SurveyPage() {
   const [searchParams] = useSearchParams()
-  const { includeDemo } = useDemo()
   const questionLegendRef = useRef(null)
   const [initialDraft] = useState(readSurveyDraft)
   const [localities, setLocalities] = useState([])
@@ -202,7 +331,7 @@ export default function SurveyPage() {
     const valid = currentQuestion.type === 'multiselect'
       ? value.length > 0
       : currentQuestion.id === 'locality'
-        ? localities.some((locality) => locality.name === value)
+        ? typeof value === 'string' && value.trim().length > 0
         : value !== '' && value !== null
 
     if (!valid) {
@@ -278,40 +407,14 @@ export default function SurveyPage() {
   function renderQuestion(question) {
     if (question.type === 'locality') {
       return (
-        <div className="grid gap-3">
-          <label className="sr-only" htmlFor="survey-locality">{question.label}</label>
-          <select
-            id="survey-locality"
-            name={question.id}
-            value={answers.locality}
-            onChange={(event) => updateAnswer(question.id, event.target.value)}
-            disabled={isLoadingLocalities || localities.length === 0}
-            aria-describedby={fieldError ? 'survey-field-error' : undefined}
-            aria-invalid={Boolean(fieldError)}
-            className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 focus-visible:outline-teal-700 disabled:bg-slate-100"
-          >
-            <option value="">{isLoadingLocalities ? 'Loading localities…' : 'Select your locality'}</option>
-            {localities.map((locality) => (
-              <option key={locality.name} value={locality.name}>{locality.name}</option>
-            ))}
-          </select>
-          {localityError && (
-            <div className="flex flex-wrap items-center gap-3 text-sm text-red-700" role="alert">
-              <span>{localityError}</span>
-              <button
-                type="button"
-                className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-teal-700"
-                onClick={() => {
-                  setIsLoadingLocalities(true)
-                  setLocalityError('')
-                  loadLocalities()
-                }}
-              >
-                Try again
-              </button>
-            </div>
-          )}
-        </div>
+        <LocalityCombobox
+          value={answers.locality}
+          localities={localities}
+          loading={isLoadingLocalities}
+          error={localityError}
+          onChange={(value) => updateAnswer(question.id, value)}
+          onRetry={() => { setIsLoadingLocalities(true); setLocalityError(''); loadLocalities() }}
+        />
       )
     }
 
@@ -386,7 +489,7 @@ export default function SurveyPage() {
   return (
     <section className="page-shell page-section survey-page">
       <header className="page-heading">
-        <span className="eyebrow">Community voice · Privacy and data</span>
+        <span className="eyebrow">Community voice Â· Privacy and data</span>
         <h1>Tell us about healthcare access in your area</h1>
       </header>
 
@@ -409,7 +512,7 @@ export default function SurveyPage() {
             <span>{surveyDone.referenceLabel}</span>
             <strong>{submissionRef}</strong>
           </div>
-          <Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(answers.locality)}&demo=${includeDemo ? '1' : '0'}`}>{strings.survey.areaLink}</Link>
+          <Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(answers.locality)}`}>{strings.survey.areaLink}</Link>
           <button className="button button-outline min-h-11" onClick={submitAnotherResponse} type="button">
             {surveyDone.anotherLabel}
           </button>
@@ -501,7 +604,7 @@ export default function SurveyPage() {
               )}
               {isLastQuestion ? (
                 <button className="button button-primary button-large min-h-11 w-full sm:w-auto" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Submitting…' : submissionError ? 'Retry' : 'Submit response'}
+                  {isSubmitting ? 'Submittingâ€¦' : submissionError ? 'Retry' : 'Submit response'}
                   {!isSubmitting && <ArrowRight size={17} />}
                 </button>
               ) : (

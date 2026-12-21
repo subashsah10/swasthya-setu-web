@@ -4,13 +4,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '../api/client.js'
 import { getCampImpact, getCampOutcome, getRecommendations, submitCampOutcome } from '../api/v2.js'
-import { useDemo } from '../context/DemoContext.js'
 import { useAuth } from '../context/useAuth.js'
 import { useCamps, useLocalities } from '../hooks/useData.js'
 import { changePoints, percent } from '../lib/format.js'
 import { campTypeLabel, impactStatusLabel } from '../lib/labels.js'
 import { strings } from '../strings.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
 import { Skeleton } from '../ui/Skeleton.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
@@ -130,7 +128,7 @@ function OutcomeImpactPanel({ camp, details, onRefresh, onSubmit, authPrompt, on
     </>}</section>
 }
 
-function PlanPanel({ localities, localityError, localityPending, onRetryLocalities, includeDemo, canManage, openLoginModal, requestedLocality, onSchedule, onUnauthorized }) {
+function PlanPanel({ localities, localityError, localityPending, onRetryLocalities, canManage, openLoginModal, requestedLocality, onSchedule, onUnauthorized }) {
   const [campCount, setCampCount] = useState(3)
   const [recommendations, setRecommendations] = useState(null)
   const [plannerError, setPlannerError] = useState('')
@@ -140,7 +138,7 @@ function PlanPanel({ localities, localityError, localityPending, onRetryLocaliti
     setPlannerLoading(true)
     setPlannerError('')
     setSkipped([])
-    try { setRecommendations(await getRecommendations(campCount, { includeDemo })) }
+    try { setRecommendations(await getRecommendations(campCount, { includeDemo: false })) }
     catch (error) { setPlannerError(error.message || strings.camps.planError); setRecommendations(null); if (error.status === 401) onUnauthorized() }
     finally { setPlannerLoading(false) }
   }
@@ -155,17 +153,17 @@ function PlanPanel({ localities, localityError, localityPending, onRetryLocaliti
 
   return <section className="camp-planner-workspace" aria-label={strings.camps.plan}>
     <div className="camp-planner-controls">
-      <div><span className="eyebrow">{strings.camps.plan}</span><h2>{strings.camps.recommendationMap}</h2><p>{strings.camps.demoPlanningNote}</p>{requestedLocality && <p className="camp-plan-origin">{strings.camps.planFor} <strong>{requestedLocality}</strong></p>}</div>
+      <div><span className="eyebrow">{strings.camps.plan}</span><h2>{strings.camps.recommendationMap}</h2><p>{strings.camps.planRecommendationNote}</p>{requestedLocality && <p className="camp-plan-origin">{strings.camps.planFor} <strong>{requestedLocality}</strong></p>}</div>
       <div className="camp-count-control"><span>{strings.camps.availableCamps}</span><div><button type="button" aria-label={strings.camps.decreaseCount} disabled={campCount <= 1} onClick={() => setCampCount((value) => Math.max(1, value - 1))}>−</button><output aria-live="polite">{campCount}</output><button type="button" aria-label={strings.camps.increaseCount} disabled={campCount >= 10} onClick={() => setCampCount((value) => Math.min(10, value + 1))}>+</button></div></div>
       <button className="camp-primary-button camp-generate-button" type="button" onClick={generatePlan} disabled={plannerLoading}>{plannerLoading ? strings.camps.planning : strings.camps.generatePlan}<Plus size={16}/></button>
-      {includeDemo && <DemoChip/>}<Link className="camp-impact-link" to="/impact">{strings.camps.impactSummary}</Link><button className="camp-print-button" type="button" disabled={!recommendations} onClick={() => { document.body.classList.add('print-camp-plan'); window.addEventListener('afterprint', () => document.body.classList.remove('print-camp-plan'), { once: true }); window.print(); window.setTimeout(() => document.body.classList.remove('print-camp-plan'), 1500) }}><Printer size={15}/>{strings.camps.printPlan}</button>
+      <Link className="camp-impact-link" to="/impact">{strings.camps.impactSummary}</Link><button className="camp-print-button" type="button" disabled={!recommendations} onClick={() => { document.body.classList.add('print-camp-plan'); window.addEventListener('afterprint', () => document.body.classList.remove('print-camp-plan'), { once: true }); window.print(); window.setTimeout(() => document.body.classList.remove('print-camp-plan'), 1500) }}><Printer size={15}/>{strings.camps.printPlan}</button>
     </div>
     {localityError && <ErrorState title={strings.camps.localitiesError} message={localityError.message || strings.camps.localitiesError} onRetry={onRetryLocalities}/>}
     {localityPending && !localities.length && <div className="camp-plan-loading" role="status"><Skeleton width="100%" height="280px"/><WakingUpMessage isPending={localityPending}/></div>}
     {plannerError && <div className="camp-inline-error" role="alert">{plannerError} <button type="button" onClick={generatePlan}>{strings.camps.retry}</button></div>}
     {plannerLoading && <div className="camp-planner-loading" role="status"><Skeleton width="100%" height="44px"/><WakingUpMessage isPending={plannerLoading}/></div>}
     {recommendations && <div className="camp-plan-results camp-plan-print">
-      <div className="camp-plan-print-meta">{includeDemo && <DemoChip/>}<span>{strings.camps.prepared} {PREPARED_DATE}</span><small>{strings.camps.planCaution}</small></div>
+      <div className="camp-plan-print-meta"><span>{strings.camps.prepared} {PREPARED_DATE}</span><small>{strings.camps.planCaution}</small></div>
       <CampPlannerMap recommendations={visible.map((item) => ({ ...item, planRank: allRecommendations.indexOf(item) + 1 }))} localities={localities}/>
       <div className="camp-plan-cards">{visible.length ? visible.map((recommendation, index) => <CampRecommendationCard key={`${recommendation.locality || 'locality'}-${recommendation.campType || 'type'}-${index}`} recommendation={recommendation} rank={allRecommendations.indexOf(recommendation) + 1} total={allRecommendations.length} onSchedule={onSchedule} onSkip={() => skipRecommendation(recommendation, allRecommendations.indexOf(recommendation))}/>) : <p className="camp-plan-empty">{strings.camps.noRecommendations}</p>}</div>
       <div className="camp-plan-assumptions"><section><h3>{strings.camps.assumptions}</h3>{recommendations.assumptions?.length ? <ul>{recommendations.assumptions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>{strings.camps.noItems}</p>}</section><section><h3>{strings.camps.beyondCamps}</h3>{recommendations.nonCampNeeds?.length ? <ul>{recommendations.nonCampNeeds.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul> : <p>{strings.camps.noItems}</p>}</section></div>
@@ -188,7 +186,7 @@ function SchedulePanel({ camps, localities, query, canManage, onToggleDetails, e
     {!(query.isPending && !query.data) && visibleCamps.length ? <div className="camp-schedule-list">{visibleCamps.map((camp) => {
       const expanded = expandedCampId === camp.id
       return <article className="camp-schedule-card" key={camp.id || camp.title}>
-        <div className="camp-schedule-card-main"><div className="camp-schedule-card-title"><span className="eyebrow">{campTypeLabel(camp.campType || camp.category)}</span><h2>{camp.title || strings.camps.campSchedule}</h2></div><div className="camp-schedule-badges">{camp.demoData && <DemoChip/>}<span>{scheduleStatusLabel(camp, TODAY, strings.camps.datePassed)}</span></div></div>
+        <div className="camp-schedule-card-main"><div className="camp-schedule-card-title"><span className="eyebrow">{campTypeLabel(camp.campType || camp.category)}</span><h2>{camp.title || strings.camps.campSchedule}</h2></div><div className="camp-schedule-badges"><span>{scheduleStatusLabel(camp, TODAY, strings.camps.datePassed)}</span></div></div>
         <div className="camp-schedule-meta"><span><CalendarDays size={15}/>{readableDate(camp.campDate, { dateStyle: 'medium' })}</span>{camp.locality && <span><MapPin size={15}/>{camp.locality}</span>}{camp.organizer && <span><Users size={15}/>{camp.organizer}</span>}</div>
         {camp.description && <p>{camp.description}</p>}
         {canManage && <><button className="camp-outcome-toggle" type="button" aria-expanded={expanded} onClick={() => onToggleDetails(camp)}>{expanded ? strings.camps.hideOutcomes : strings.camps.outcomes}{expanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>{expanded && <OutcomeImpactPanel camp={camp} details={campDetails[camp.id] || { loading: true }} onRefresh={() => onRefresh(camp.id)} onSubmit={onSubmit} authPrompt={authPrompt} onLogin={onLogin}/>}<button className="camp-delete-button" type="button" onClick={() => onDelete(camp)} aria-label={`${strings.camps.delete} ${camp.title}`}><Trash2 size={15}/>{strings.camps.delete}</button></>}
@@ -200,15 +198,14 @@ function SchedulePanel({ camps, localities, query, canManage, onToggleDetails, e
 
 export default function CampsPage() {
   const { user, openLoginModal } = useAuth()
-  const { includeDemo } = useDemo()
   const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
   const showToast = useToast()
   const canManage = user?.role === 'NGO' || user?.role === 'ADMIN'
   const requestedTab = params.get('tab')
   const activeTab = requestedTab === 'plan' || requestedTab === 'schedule' ? requestedTab : canManage ? 'plan' : 'schedule'
-  const localitiesQuery = useLocalities(includeDemo)
-  const campsQuery = useCamps(includeDemo)
+  const localitiesQuery = useLocalities()
+  const campsQuery = useCamps()
   const localities = localitiesQuery.data || []
   const camps = campsQuery.data || []
   const [localityFilter, setLocalityFilter] = useState('')
@@ -310,7 +307,7 @@ export default function CampsPage() {
   }
 
   return <section className="page-shell page-section camps-workspace">
-    <header className="camps-workspace-header"><div><span className="eyebrow">{strings.camps.overview}</span><h1>{strings.camps.title}</h1><p>{strings.camps.description}</p></div><div className="camps-header-actions">{includeDemo && <DemoChip/>}<Link to="/impact">{strings.camps.impactSummary}</Link></div></header>
+    <header className="camps-workspace-header"><div><span className="eyebrow">{strings.camps.overview}</span><h1>{strings.camps.title}</h1><p>{strings.camps.description}</p></div><div className="camps-header-actions"><Link to="/impact">{strings.camps.impactSummary}</Link></div></header>
     {publishNotice && <p className="camp-form-success" role="status">{publishNotice}</p>}
     <div className="camps-tabs" role="tablist" aria-label={strings.camps.title} onKeyDown={handleTabKey}>
       <button id="camps-tab-plan" type="button" role="tab" data-camps-tab="plan" tabIndex={activeTab === 'plan' ? 0 : -1} aria-controls="camps-panel" aria-selected={activeTab === 'plan'} onClick={() => changeTab('plan')}>{strings.camps.plan}</button>
@@ -318,7 +315,7 @@ export default function CampsPage() {
     </div>
     <div id="camps-panel" role="tabpanel" className="camps-tab-panel" aria-labelledby={`camps-tab-${activeTab}`}>
       {authPrompt && !canManage && <div className="camp-auth-prompt" role="alert"><span>{strings.camps.loginRequiredAfter401}</span><button type="button" onClick={openLoginModal}>{strings.camps.login}</button></div>}
-      {activeTab === 'plan' ? <PlanPanel key={includeDemo ? 'demo' : 'real'} localities={localities} localityError={localitiesQuery.error && !localities.length ? localitiesQuery.error : null} localityPending={localitiesQuery.isPending} onRetryLocalities={() => localitiesQuery.refetch()} includeDemo={includeDemo} canManage={canManage} openLoginModal={openLoginModal} requestedLocality={requestedLocality} onSchedule={scheduleRecommendation} onUnauthorized={() => setAuthPrompt(true)}/> : <SchedulePanel camps={camps} localities={localities} query={campsQuery} canManage={canManage} onToggleDetails={toggleDetails} expandedCampId={expandedCampId} campDetails={campDetails} authPrompt={authPrompt} onLogin={openLoginModal} onRefresh={loadCampDetails} onSubmit={submitOutcome} localityFilter={localityFilter} setLocalityFilter={setLocalityFilter} upcomingOnly={upcomingOnly} setUpcomingOnly={setUpcomingOnly} onPublish={() => openCampModal()} onDelete={deleteCamp}/>}
+      {activeTab === 'plan' ? <PlanPanel localities={localities} localityError={localitiesQuery.error && !localities.length ? localitiesQuery.error : null} localityPending={localitiesQuery.isPending} onRetryLocalities={() => localitiesQuery.refetch()} canManage={canManage} openLoginModal={openLoginModal} requestedLocality={requestedLocality} onSchedule={scheduleRecommendation} onUnauthorized={() => setAuthPrompt(true)}/> : <SchedulePanel camps={camps} localities={localities} query={campsQuery} canManage={canManage} onToggleDetails={toggleDetails} expandedCampId={expandedCampId} campDetails={campDetails} authPrompt={authPrompt} onLogin={openLoginModal} onRefresh={loadCampDetails} onSubmit={submitOutcome} localityFilter={localityFilter} setLocalityFilter={setLocalityFilter} upcomingOnly={upcomingOnly} setUpcomingOnly={setUpcomingOnly} onPublish={() => openCampModal()} onDelete={deleteCamp}/>}
     </div>
     {modalOpen && <CampModal localities={localities} initialValues={campInitialValues} onClose={() => setModalOpen(false)} onPublished={onPublished} onLogin={openLoginModal}/>}
   </section>

@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
 import {
   BarChart3, Compass, HeartHandshake, HeartPulse, LayoutGrid, LogOut,
   Menu, Moon, Sun, Users, ClipboardCheck, X, Search,
 } from 'lucide-react'
 import { useAuth } from '../context/useAuth.js'
-import { useDemo } from '../context/DemoContext.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { strings } from '../strings.js'
 import { Sheet } from '../ui/Sheet.jsx'
 import CommandPalette from '../ui/CommandPalette.jsx'
@@ -65,16 +63,22 @@ export default function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('swasthya-theme') || 'light')
   const location = useLocation()
-  const { includeDemo, setIncludeDemo } = useDemo()
+  const [, setSearchParams] = useSearchParams()
   const showToast = useToast()
-  const isSurveyPage = location.pathname === '/survey'
-  const canControlDemo = (user?.role === 'NGO' || user?.role === 'ADMIN') && !isSurveyPage
-  const showDemoNotice = includeDemo && !isSurveyPage
 
   useEffect(() => {
     const saved = localStorage.getItem('swasthya-theme')
     if (saved) document.documentElement.dataset.theme = saved
   }, [])
+
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('demo')) return
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('demo')
+      return next
+    }, { replace: true })
+  }, [location.search, setSearchParams])
 
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   const toggleTheme = useCallback(() => {
@@ -139,14 +143,11 @@ export default function Layout() {
           <Link className="mobile-brand" to="/" aria-label="SwasthyaSetu home"><HeartPulse size={22} /><strong>SwasthyaSetu</strong></Link>
           <button type="button" className="icon-button command-search" aria-label={strings.palette.open} title={strings.palette.shortcut} onClick={() => setPaletteOpen(true)}><Search size={19} /></button>
           <div className="top-bar-actions">
-            {canControlDemo && <label className="demo-switch"><input type="checkbox" checked={includeDemo} onChange={(event) => setIncludeDemo(event.target.checked)} /><span>{strings.includeDemoData}</span></label>}
-            {includeDemo && <DemoChip />}
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
             <button type="button" className="top-login" onClick={user ? logout : openLoginModal}>{user ? 'Logout' : strings.signIn}</button>
           </div>
         </header>
-        {showDemoNotice && <div className="demo-data-notice" role="note">{strings.demoDataNotice}</div>}
-        <main id="main-content" className={`workspace-main${location.pathname === '/' ? ' home-main' : ''}${showDemoNotice ? ' has-demo-notice' : ''}`}><Outlet /></main>
+        <main id="main-content" className={location.pathname === '/' ? 'workspace-main home-main' : 'workspace-main'}><Outlet /></main>
       </div>
       <nav className="mobile-tabs" aria-label="Mobile navigation">
         <NavLink to="/map"><Compass size={20} /><span>Explore</span></NavLink>

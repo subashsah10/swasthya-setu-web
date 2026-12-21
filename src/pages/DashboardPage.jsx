@@ -2,13 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { Download, Flag, Printer, RotateCw, Search, ShieldAlert, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiRequest, queryString, unwrapCollection } from '../api/client.js'
-import { useDemo } from '../context/DemoContext.js'
 import { useAuth } from '../context/useAuth.js'
 import { useAllTrends, useLocalities } from '../hooks/useData.js'
 import { calculateOperationalAlerts, filterInbox } from '../features/operationsModel.js'
 import { percent } from '../lib/format.js'
 import { issueStatusLabel } from '../lib/labels.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
 import { Skeleton } from '../ui/Skeleton.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
@@ -56,7 +54,6 @@ function InboxRow({ record, onUpdate, onFlag }) {
 
 export default function DashboardPage() {
   const { user, openLoginModal } = useAuth()
-  const { includeDemo } = useDemo()
   const showToast = useToast()
   const canManage = user && ['NGO', 'ADMIN'].includes(user.role)
   const [activeTab, setActiveTab] = useState('inbox')
@@ -74,8 +71,8 @@ export default function DashboardPage() {
   const [briefLocalityName, setBriefLocalityName] = useState('')
   const [briefOpen, setBriefOpen] = useState(false)
   const [preparedOn] = useState(() => new Date().toLocaleDateString())
-  const localitiesQuery = useLocalities(includeDemo)
-  const trendsQuery = useAllTrends(12, includeDemo)
+  const localitiesQuery = useLocalities()
+  const trendsQuery = useAllTrends(12)
   const localities = localitiesQuery.data || EMPTY_RECORDS
   const trends = trendsQuery.data?.localities || EMPTY_TRENDS
   const alerts = useMemo(() => calculateOperationalAlerts(localities, trends), [localities, trends])
@@ -125,7 +122,7 @@ export default function DashboardPage() {
     setExporting(true)
     setExportError('')
     try {
-      const csv = await apiRequest(`/api/analytics/export/csv${queryString({ includeDemo, fromDate, toDate })}`)
+      const csv = await apiRequest(`/api/analytics/export/csv${queryString({ includeDemo: false, fromDate, toDate })}`)
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -143,7 +140,7 @@ export default function DashboardPage() {
   if (!canManage) return <section className="page-shell page-section operations-page"><div className="restricted-card"><ShieldAlert size={26}/><h1>{strings.operations.loginTitle}</h1><p>{strings.operations.loginDescription}</p><button type="button" className="button button-primary" onClick={openLoginModal}>{strings.camps.login}</button></div></section>
 
   return <section className="page-shell page-section operations-page">
-    <header className="page-heading"><span className="eyebrow">{strings.operations.eyebrow}</span><h1>{strings.operations.title}</h1><p>{strings.operations.description}</p>{includeDemo && <DemoChip/>}</header>
+    <header className="page-heading"><span className="eyebrow">{strings.operations.eyebrow}</span><h1>{strings.operations.title}</h1><p>{strings.operations.description}</p></header>
     <div className="operations-tabs" role="tablist" aria-label={strings.operations.title}>{[['inbox', strings.operations.inbox], ['alerts', strings.operations.alerts], ['exports', strings.operations.exports]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => setActiveTab(id)}>{label}</button>)}</div>
 
     {activeTab === 'inbox' && <section role="tabpanel" aria-label={strings.operations.inbox}>
@@ -153,13 +150,13 @@ export default function DashboardPage() {
     </section>}
 
     {activeTab === 'alerts' && <section role="tabpanel" aria-label={strings.operations.alerts} className="operations-alert-list">
-      {localitiesQuery.isPending || trendsQuery.isPending ? <div className="operations-inbox-card"><Skeleton width="60%"/><Skeleton width="90%"/></div> : localitiesQuery.isError || trendsQuery.isError ? <ErrorState title={strings.operations.alertError} message={strings.operations.alertErrorDescription} onRetry={() => { localitiesQuery.refetch(); trendsQuery.refetch() }}/> : alerts.length ? alerts.map((alert, index) => <article key={`${alert.type}-${alert.locality}-${index}`} className="operations-alert-card"><span className="operations-alert-icon"><TrendingUp size={18}/></span><div><strong>{alert.type === 'RISING_NEED' ? strings.operations.risingNeed : strings.operations.sparseData}</strong><p>{alert.type === 'RISING_NEED' ? strings.operations.risingNeedDetail.replace('{points}', (alert.change4w * 100).toFixed(1)) : strings.operations.sparseDataDetail.replace('{count}', String(alert.responseCount))}</p></div><Link to={`/map?locality=${encodeURIComponent(alert.locality)}&demo=${includeDemo ? '1' : '0'}`}>{alert.locality}</Link></article>) : <div className="ui-empty"><h2>{strings.operations.noAlerts}</h2><p>{strings.operations.noAlertsDescription}</p></div>}
+      {localitiesQuery.isPending || trendsQuery.isPending ? <div className="operations-inbox-card"><Skeleton width="60%"/><Skeleton width="90%"/></div> : localitiesQuery.isError || trendsQuery.isError ? <ErrorState title={strings.operations.alertError} message={strings.operations.alertErrorDescription} onRetry={() => { localitiesQuery.refetch(); trendsQuery.refetch() }}/> : alerts.length ? alerts.map((alert, index) => <article key={`${alert.type}-${alert.locality}-${index}`} className="operations-alert-card"><span className="operations-alert-icon"><TrendingUp size={18}/></span><div><strong>{alert.type === 'RISING_NEED' ? strings.operations.risingNeed : strings.operations.sparseData}</strong><p>{alert.type === 'RISING_NEED' ? strings.operations.risingNeedDetail.replace('{points}', (alert.change4w * 100).toFixed(1)) : strings.operations.sparseDataDetail.replace('{count}', String(alert.responseCount))}</p></div><Link to={`/map?locality=${encodeURIComponent(alert.locality)}`}>{alert.locality}</Link></article>) : <div className="ui-empty"><h2>{strings.operations.noAlerts}</h2><p>{strings.operations.noAlertsDescription}</p></div>}
     </section>}
 
     {activeTab === 'exports' && <section role="tabpanel" aria-label={strings.operations.exports} className="operations-export-grid">
       <form className="operations-export-card" onSubmit={exportCsv}><span className="eyebrow">{strings.operations.csvEyebrow}</span><h2>{strings.operations.csvTitle}</h2><p>{strings.operations.csvDescription}</p><label>{strings.operations.fromDate}<input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)}/></label><label>{strings.operations.toDate}<input type="date" min={fromDate || undefined} value={toDate} onChange={(event) => setToDate(event.target.value)}/></label><button type="submit" className="button button-primary" disabled={exporting}>{exporting ? strings.operations.preparing : strings.operations.downloadCsv}<Download size={16}/></button>{exportError && <p role="alert" className="form-error">{exportError}</p>}</form>
       <div className="operations-export-card"><span className="eyebrow">{strings.operations.briefEyebrow}</span><h2>{strings.operations.briefTitle}</h2>{localitiesQuery.isPending ? <Skeleton width="80%"/> : localitiesQuery.isError ? <ErrorState title={strings.operations.alertError} message={strings.operations.alertErrorDescription} onRetry={() => localitiesQuery.refetch()}/> : <><label>{strings.operations.selectLocality}<select value={briefLocalityName} onChange={(event) => setBriefLocalityName(event.target.value)}><option value="">{strings.operations.chooseLocality}</option>{localities.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label><button type="button" className="button button-outline" disabled={!briefLocality} onClick={() => { setBriefOpen(true); window.setTimeout(printBrief, 0) }}><Printer size={16}/>{strings.operations.printBrief}</button></>}</div>
-      {briefOpen && briefLocality && <article className="operations-print-brief"><div>{includeDemo && <DemoChip/>}<span>{strings.operations.prepared} {preparedOn}</span></div><h1>{briefLocality.name}</h1><p>{strings.operations.needRate}: {briefLocality.need?.status === 'OK' ? percent(briefLocality.need.smoothedRate) : strings.operations.notEnoughResponses}</p><p>{strings.operations.responses}: {briefLocality.need?.count ?? strings.operations.notRecorded}</p><p>{strings.operations.confidence}: {briefLocality.need?.confidence ?? strings.operations.notRecorded}</p><p>{strings.operations.briefCaution}</p></article>}
+      {briefOpen && briefLocality && <article className="operations-print-brief"><div><span>{strings.operations.prepared} {preparedOn}</span></div><h1>{briefLocality.name}</h1><p>{strings.operations.needRate}: {briefLocality.need?.status === 'OK' ? percent(briefLocality.need.smoothedRate) : strings.operations.notEnoughResponses}</p><p>{strings.operations.responses}: {briefLocality.need?.count ?? strings.operations.notRecorded}</p><p>{strings.operations.confidence}: {briefLocality.need?.confidence ?? strings.operations.notRecorded}</p><p>{strings.operations.briefCaution}</p></article>}
     </section>}
   </section>
 }

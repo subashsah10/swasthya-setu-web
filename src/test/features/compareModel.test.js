@@ -12,7 +12,7 @@ describe('Compare URL selection', () => {
     const initial = new URLSearchParams('demo=1&week=2026-11-01')
     const selected = writeCompareSelection(initial, ['Harohalli', 'Whitefield', 'Kengeri', 'Extra'])
     expect(selected.get('l')).toBe('Harohalli,Whitefield,Kengeri')
-    expect(selected.get('demo')).toBe('1')
+    expect(selected.has('demo')).toBe(false)
     expect(selected.get('week')).toBe('2026-11-01')
     expect(readCompareSelection(selected, [{ name: 'Harohalli' }, { name: 'Whitefield' }, { name: 'Kengeri' }])).toEqual(['Harohalli', 'Whitefield', 'Kengeri'])
     expect(writeCompareSelection(selected, []).has('l')).toBe(false)

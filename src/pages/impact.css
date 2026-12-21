@@ -33,7 +33,6 @@
 .impact-delta { margin: 0; color: var(--text); font-weight: 800; white-space: nowrap; }
 .impact-followup { margin: 14px 0 0; color: var(--text-muted); font-weight: 700; }
 .impact-caution { margin: 16px 0 0; border-left: 3px solid var(--moderate-text); background: var(--surface-muted); padding: 10px 12px; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
-.impact-demo { display: flex; }
 @media (max-width: 720px) {
   .impact-page { padding: 16px; }
   .impact-hero { flex-direction: column; }

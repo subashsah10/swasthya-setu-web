@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, BarChart3, Check, Clipboard, Compass, HeartHandshake, HeartPulse, LayoutGrid, Moon, Sun, Users, X } from 'lucide-react'
-import { useDemo } from '../context/DemoContext.js'
+import { Activity, ArrowRight, BarChart3, Clipboard, Compass, HeartHandshake, HeartPulse, LayoutGrid, Moon, Sun, Users, X } from 'lucide-react'
 import { useLocalities } from '../hooks/useData.js'
 import { barrierLabel } from '../lib/labels.js'
 import { copyShareableView } from '../features/shareableState.js'
@@ -17,7 +16,7 @@ const routeCommands = [
 ]
 const EMPTY_LOCALITIES = []
 
-function commandItems({ localities, user, layerLabels, includeDemo, theme, current, onClose, onToggleDemo, onToggleTheme, navigate, toast }) {
+function commandItems({ localities, user, layerLabels, theme, current, onClose, onToggleTheme, navigate, toast }) {
   const items = routeCommands.filter(([, , , roles]) => !roles || roles.includes(user?.role)).map(([labelKey, path, Icon]) => ({
     id: `route-${labelKey}`, label: strings.palette.routes[labelKey], keywords: 'page navigation', Icon,
     run: () => navigate(path),
@@ -27,7 +26,6 @@ function commandItems({ localities, user, layerLabels, includeDemo, theme, curre
     run: () => {
       const params = new URLSearchParams(current.search)
       params.set('locality', locality.name)
-      params.set('demo', includeDemo ? '1' : '0')
       navigate(`/map?${params}`)
     },
   })
@@ -48,22 +46,19 @@ function commandItems({ localities, user, layerLabels, includeDemo, theme, curre
       const params = new URLSearchParams(current.search)
       params.set('layer', 'barrier')
       params.set('barrier', key)
-      params.set('demo', includeDemo ? '1' : '0')
       navigate(`/map?${params}`)
     },
   })
-  items.push({ id: 'toggle-demo', label: includeDemo ? strings.palette.demoOff : strings.palette.demoOn, keywords: 'demo data toggle', Icon: Check, run: () => onToggleDemo(!includeDemo) })
   items.push({ id: 'toggle-theme', label: theme === 'dark' ? strings.palette.lightTheme : strings.palette.darkTheme, keywords: 'theme appearance', Icon: theme === 'dark' ? Sun : Moon, run: onToggleTheme })
   items.push({ id: 'copy-link', label: strings.palette.copyLink, keywords: 'share current view url', Icon: Clipboard, run: async () => {
     try {
-      await copyShareableView({ pathname: current.pathname, search: current.search, includeDemo, origin: window.location.origin })
+      await copyShareableView({ pathname: current.pathname, search: current.search, origin: window.location.origin })
       toast(strings.palette.copied)
     } catch { toast(strings.palette.copyFailed) }
   } })
-  items.push({ id: 'present', label: strings.palette.present, keywords: 'guided tour demo', Icon: ArrowRight, run: () => {
+  items.push({ id: 'present', label: strings.palette.present, keywords: 'guided tour', Icon: ArrowRight, run: () => {
     const params = new URLSearchParams(current.search)
     params.set('tour', '1')
-    params.set('demo', includeDemo ? '1' : '0')
     navigate(`/map?${params}`)
   } })
   return items.map((item) => ({ ...item, run: () => { item.run(); onClose() } }))
@@ -72,15 +67,14 @@ function commandItems({ localities, user, layerLabels, includeDemo, theme, curre
 export default function CommandPalette({ open, onClose, user, theme, onToggleTheme, onToast }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { includeDemo, setIncludeDemo } = useDemo()
-  const localitiesQuery = useLocalities(includeDemo)
+  const localitiesQuery = useLocalities()
   const localities = localitiesQuery.data || EMPTY_LOCALITIES
   const inputRef = useRef(null)
   const dialogRef = useRef(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const layerLabels = strings.palette.layers
-  const items = useMemo(() => commandItems({ localities, user, layerLabels, includeDemo, theme, current: location, onClose, onToggleDemo: setIncludeDemo, onToggleTheme, navigate, toast: onToast }), [includeDemo, layerLabels, localities, location, navigate, onClose, onToggleTheme, onToast, setIncludeDemo, theme, user])
+  const items = useMemo(() => commandItems({ localities, user, layerLabels, theme, current: location, onClose, onToggleTheme, navigate, toast: onToast }), [layerLabels, localities, location, navigate, onClose, onToggleTheme, onToast, theme, user])
   const filtered = useMemo(() => filterPaletteCommands(items, query), [items, query])
 
   useFocusTrap(dialogRef, open)

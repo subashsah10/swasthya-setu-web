@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import CampsPage from '../../pages/CampsPage.jsx'
 import { AuthContext } from '../../context/AuthContext.js'
-import { DemoContext } from '../../context/DemoContext.js'
 
 const mocks = vi.hoisted(() => ({ localities: [], camps: [] }))
 vi.mock('../../hooks/useData.js', () => ({
@@ -18,7 +17,7 @@ afterEach(cleanup)
 function renderCamps(user, initialPath = '/camps') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const auth = { user, openLoginModal: vi.fn(), login: vi.fn(), logout: vi.fn(), loginModalOpen: false, closeLoginModal: vi.fn() }
-  return { ...render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[initialPath]}><DemoContext.Provider value={{ includeDemo: true, setIncludeDemo: vi.fn() }}><AuthContext.Provider value={auth}><CampsPage/></AuthContext.Provider></DemoContext.Provider></MemoryRouter></QueryClientProvider>), auth }
+  return { ...render(<QueryClientProvider client={queryClient}><MemoryRouter initialEntries={[initialPath]}><AuthContext.Provider value={auth}><CampsPage/></AuthContext.Provider></MemoryRouter></QueryClientProvider>), auth }
 }
 
 describe('CampsPage tabs and access', () => {
@@ -38,7 +37,7 @@ describe('CampsPage tabs and access', () => {
     expect(screen.getByRole('tab', { name: 'Schedule' })).toBeInTheDocument()
   })
 
-  it('shows date-aware demo statuses and friendly type labels, even with sparse fields', () => {
+  it('shows date-aware statuses and friendly type labels, even with sparse fields', () => {
     mocks.localities = []
     mocks.camps = [
       { id: 1, title: '[Demo] Past health camp', category: 'HEALTH_CAMP', status: 'PLANNED', campDate: '2026-12-19', demoData: true },
@@ -48,7 +47,7 @@ describe('CampsPage tabs and access', () => {
     renderCamps(null)
     expect(screen.getByText('[Demo] Upcoming camp')).toBeInTheDocument()
     expect(screen.getByText('Upcoming')).toBeInTheDocument()
-    expect(screen.getAllByText('Demo data').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Demo data')).not.toBeInTheDocument()
     expect(screen.queryByText('[Demo] Past health camp')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Upcoming only' }))
     expect(screen.getByText('[Demo] Past health camp')).toBeInTheDocument()

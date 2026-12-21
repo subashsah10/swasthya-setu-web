@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import AdminPage from '../pages/AdminPage.jsx'
 import { AuthContext } from '../context/AuthContext.js'
-import { DemoContext } from '../context/DemoContext.js'
 
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }))
 
@@ -27,7 +26,7 @@ function renderAdmin() {
     loginModalOpen: false,
     closeLoginModal: vi.fn(),
   }
-  return render(<AuthContext.Provider value={auth}><DemoContext.Provider value={{ includeDemo: false, setIncludeDemo: vi.fn() }}><AdminPage/></DemoContext.Provider></AuthContext.Provider>)
+  return render(<AuthContext.Provider value={auth}><AdminPage/></AuthContext.Provider>)
 }
 
 describe('Admin tabs', () => {
@@ -58,5 +57,46 @@ describe('Admin tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Legacy scoring (old)' }))
 
     expect(await screen.findByText(/public pages no longer use it/)).toBeInTheDocument()
+  })
+
+  it('does not expose demo reset controls in Admin', async () => {
+    renderAdmin()
+    fireEvent.click(screen.getByRole('tab', { name: 'System tools' }))
+    expect(await screen.findByRole('heading', { name: 'Change my password' })).toBeInTheDocument()
+    expect(screen.queryByText(/reset demo/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/demo data controls/i)).not.toBeInTheDocument()
+  })
+
+  it('confirms and deletes an individual survey row, then reports success', async () => {
+    const survey = { id: 41, submissionRef: 'SS-41', locality: 'Kengeri', reviewStatus: 'APPROVED', status: 'OPEN' }
+    let deleted = false
+    mocks.apiRequest.mockImplementation(async (path, options = {}) => {
+      if (options.method === 'DELETE') { deleted = true; return {} }
+      if (path === '/api/admin/surveys') return deleted ? [] : [survey]
+      return []
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAdmin()
+    const remove = await screen.findByRole('button', { name: 'Delete survey SS-41' })
+    fireEvent.click(remove)
+    expect(await screen.findByRole('status')).toHaveTextContent('Survey SS-41 deleted.')
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/api/admin/surveys/41', { method: 'DELETE' })
+    expect(screen.queryByText('SS-41')).not.toBeInTheDocument()
+    window.confirm.mockRestore()
+  })
+
+  it('keeps the row and shows an error when survey deletion fails', async () => {
+    const survey = { id: 42, submissionRef: 'SS-42', locality: 'Kengeri', reviewStatus: 'APPROVED', status: 'OPEN' }
+    mocks.apiRequest.mockImplementation(async (path, options = {}) => {
+      if (options.method === 'DELETE') throw new Error('Delete failed')
+      if (path === '/api/admin/surveys') return [survey]
+      return []
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderAdmin()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete survey SS-42' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Delete failed')
+    expect(screen.getByText('SS-42')).toBeInTheDocument()
+    window.confirm.mockRestore()
   })
 })

@@ -1,1 +1,3 @@
-export const DEFAULT_INCLUDE_DEMO = import.meta.env.VITE_INCLUDE_DEMO_DEFAULT !== 'false'
+export const DEFAULT_INCLUDE_DEMO = false
+
+export function effectiveIncludeDemo() { return false }
