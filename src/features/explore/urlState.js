@@ -1,5 +1,6 @@
 export function selectLocalityInUrl(params, name) {
   const next = new URLSearchParams(params)
+  next.delete('demo')
   if (name) next.set('locality', name)
   else next.delete('locality')
   return next
@@ -20,6 +21,7 @@ export function readMapUrlState(params) {
 
 export function updateMapUrlState(params, { layer, barrier, overlays } = {}) {
   const next = new URLSearchParams(params)
+  next.delete('demo')
   if (layer) {
     if (layer === 'need') next.delete('layer')
     else next.set('layer', layer)

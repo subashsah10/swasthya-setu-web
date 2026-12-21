@@ -5,13 +5,11 @@ import {
   Bar, BarChart, CartesianGrid, ErrorBar, Legend, PolarAngleAxis, PolarGrid, PolarRadiusAxis,
   Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { useDemo } from '../context/DemoContext.js'
 import { useAllTrends, useLocalities } from '../hooks/useData.js'
 import { useWakingUp } from '../hooks/useWakingUp.js'
 import { minutes, percent } from '../lib/format.js'
 import { barrierLabel, confidenceLabel } from '../lib/labels.js'
 import { strings } from '../strings.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { BandBadge } from '../ui/BandBadge.jsx'
 import { TrendBadge } from '../ui/TrendBadge.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
@@ -100,9 +98,8 @@ function DifferenceTable({ localities, rateRows, minuteRows }) {
 export default function ComparePage() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
-  const { includeDemo } = useDemo()
-  const query = useLocalities(includeDemo)
-  const trendsQuery = useAllTrends(12, includeDemo)
+  const query = useLocalities()
+  const trendsQuery = useAllTrends(12)
   const showWakingUp = useWakingUp(query.isPending)
   const showToast = useToast()
   const [candidate, setCandidate] = useState('')
@@ -130,7 +127,7 @@ export default function ComparePage() {
 
   async function copyLink() {
     try {
-      await copyShareableView({ pathname: location.pathname, search: location.search, includeDemo, origin: window.location.origin })
+      await copyShareableView({ pathname: location.pathname, search: location.search, origin: window.location.origin })
       showToast(strings.compare.copied)
     } catch {
       showToast(strings.compare.copyError)
@@ -140,7 +137,7 @@ export default function ComparePage() {
   return <section className="page-shell page-section compare-page">
     <header className="compare-heading">
       <div><span className="eyebrow">{strings.compare.eyebrow}</span><h1>{strings.compare.title}</h1><p>{strings.compare.description}</p></div>
-      <div className="compare-heading-actions">{includeDemo && <DemoChip/>}<button type="button" onClick={copyLink}><Clipboard size={16}/>{strings.compare.copy}</button><button type="button" onClick={() => window.print()}><Printer size={16}/>{strings.compare.print}</button></div>
+      <div className="compare-heading-actions"><button type="button" onClick={copyLink}><Clipboard size={16}/>{strings.compare.copy}</button><button type="button" onClick={() => window.print()}><Printer size={16}/>{strings.compare.print}</button></div>
     </header>
     {query.isPending && !query.data ? <div className="compare-loading" role="status"><Skeleton width="100%" height="54px"/><Skeleton width="100%" height="110px"/><WakingUpMessage isPending={showWakingUp}/></div> : query.isError && !query.data ? <ErrorState title={strings.compare.loadError} message={query.error?.message || strings.compare.loadError} onRetry={() => query.refetch()}/> : <>
       {query.isError && query.data && <div className="compare-inline-error" role="alert">{query.error?.message || strings.compare.loadError}<button type="button" onClick={() => query.refetch()}>{strings.retry}</button></div>}
@@ -151,7 +148,7 @@ export default function ComparePage() {
           <label htmlFor="compare-locality-select">{strings.compare.addLocality}</label><select id="compare-locality-select" value={candidate} onChange={(event) => setCandidate(event.target.value)} disabled={!available.length || selected.length >= 3}><option value="">{strings.compare.addLocality}</option>{available.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select><button type="submit" disabled={!candidate || selected.length >= 3}>{strings.compare.add}<ArrowRight size={15}/></button>
         </form>
       </section>
-      {localities.length === 0 ? <div className="compare-empty"><span className="eyebrow">{strings.compare.differenceTitle}</span><h2>{strings.compare.noLocalities}</h2><Link to={`/map?demo=${includeDemo ? '1' : '0'}`}>{strings.compare.mapLink}</Link></div> : selected.length < 2 ? <div className="compare-empty"><span className="eyebrow">{strings.compare.differenceTitle}</span><h2>{strings.compare.notEnoughSelected}</h2><p>{strings.compare.maxThree}</p><Link to={`/map?demo=${includeDemo ? '1' : '0'}`}>{strings.compare.mapLink}</Link></div> : selected.length && <>
+      {localities.length === 0 ? <div className="compare-empty"><span className="eyebrow">{strings.compare.differenceTitle}</span><h2>{strings.compare.noLocalities}</h2><Link to="/map">{strings.compare.mapLink}</Link></div> : selected.length < 2 ? <div className="compare-empty"><span className="eyebrow">{strings.compare.differenceTitle}</span><h2>{strings.compare.notEnoughSelected}</h2><p>{strings.compare.maxThree}</p><Link to="/map">{strings.compare.mapLink}</Link></div> : selected.length && <>
         <section className="compare-summary-card" aria-labelledby="compare-summary-title"><div><span className="eyebrow">{strings.compare.summaryTitle}</span><h2 id="compare-summary-title">{summary}</h2></div><p>{strings.compare.caution}</p></section>
         <div className="compare-section-heading"><h2>{strings.compare.radarTitle}</h2><p>{strings.compare.radarNote}</p></div>
         {radarData.length ? <section className="compare-panel">

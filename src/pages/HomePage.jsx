@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BarChart3, HeartHandshake, MapPinned, MessageSquareText, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useDemo } from '../context/DemoContext.js'
 import { useAllTrends, useImpactFeed, useLocalities, useSummary } from '../hooks/useData.js'
 import { buildConstellationPoints, buildPresentTour, homeKpis } from '../features/homeModel.js'
 import { barrierLabel, impactStatusLabel } from '../lib/labels.js'
 import { needColor } from '../lib/colors.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { TrendBadge } from '../ui/TrendBadge.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
 import { strings } from '../strings.js'
@@ -44,13 +42,13 @@ function CountUp({ value, precision = 0, suffix = '' }) {
   return <>{Number.isFinite(current) ? `${current.toLocaleString(undefined, { minimumFractionDigits: precision, maximumFractionDigits: precision })}${suffix}` : strings.home.noData}</>
 }
 
-function LocalityGauge({ point, demo }) {
+function LocalityGauge({ point }) {
   const locality = point.locality
   const need = locality.need || {}
   const available = need.status === 'OK' && Number.isFinite(need.smoothedRate)
   const fraction = available ? Math.max(0, Math.min(1, need.smoothedRate)) : 0
   const circumference = 2 * Math.PI * 22
-  const href = `/map?locality=${encodeURIComponent(locality.name)}&demo=${demo ? '1' : '0'}`
+  const href = `/map?locality=${encodeURIComponent(locality.name)}`
   const label = available ? `${locality.name}, ${Math.round(fraction * 100)} percent unmet need` : `${locality.name}, ${strings.home.notEnoughData}`
   return <Link to={href} className={`home-gauge${need.band === 'CRITICAL' && available ? ' is-critical' : ''}`} style={{ left: `${point.x}%`, top: `${point.y}%`, '--gauge-color': available ? needColor(need.smoothedRate) : '#87939e' }} aria-label={label} title={locality.name}>
     <svg viewBox="0 0 52 52" aria-hidden="true"><circle className="home-gauge-track" cx="26" cy="26" r="22"/><circle className={`home-gauge-value${need.confidence === 'LOW' ? ' is-low-confidence' : ''}${!available ? ' is-no-data' : ''}`} cx="26" cy="26" r="22" strokeDasharray={available ? `${circumference * fraction} ${circumference}` : `0 ${circumference}`}/><text x="26" y="27" dominantBaseline="middle" textAnchor="middle">{available ? `${Math.round(fraction * 100)}%` : '–'}</text></svg>
@@ -58,7 +56,7 @@ function LocalityGauge({ point, demo }) {
   </Link>
 }
 
-function Constellation({ localities, isPending, isError, onRetry, includeDemo }) {
+function Constellation({ localities, isPending, isError, onRetry }) {
   const canvasRef = useRef(null)
   const [size, setSize] = useState({ width: 360, height: 310 })
   useEffect(() => {
@@ -71,21 +69,20 @@ function Constellation({ localities, isPending, isError, onRetry, includeDemo })
   const points = useMemo(() => buildConstellationPoints(localities, size.width, size.height), [localities, size])
   const staticDots = Array.from({ length: 6 }, (_, index) => ({ left: `${15 + (index % 3) * 33}%`, top: `${25 + Math.floor(index / 3) * 48}%` }))
   return <div className="home-constellation-card">
-    <div className="home-constellation-heading"><span><i/> {strings.home.liveConstellation}</span>{includeDemo && <DemoChip/>}</div>
+    <div className="home-constellation-heading"><span><i/> {strings.home.liveConstellation}</span></div>
     <div ref={canvasRef} className={`home-constellation${isPending && !localities.length ? ' is-loading' : ''}`} aria-label={strings.home.constellationLabel}>
       <svg className="home-constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={points.length > 1 ? `M ${points.map(({ x, y }) => `${x} ${y}`).join(' L ')}` : 'M 12 25 L 50 52 L 86 31 M 20 80 L 76 73'} /></svg>
-      {isPending && !localities.length ? staticDots.map((style, index) => <i className="home-gauge-skeleton" style={style} key={index}/>) : isError && !localities.length ? staticDots.map((style, index) => <i className="home-gauge-neutral" style={style} key={index}/>) : points.map((point) => <LocalityGauge point={point} demo={includeDemo} key={point.locality.name}/>) }
+      {isPending && !localities.length ? staticDots.map((style, index) => <i className="home-gauge-skeleton" style={style} key={index}/>) : isError && !localities.length ? staticDots.map((style, index) => <i className="home-gauge-neutral" style={style} key={index}/>) : points.map((point) => <LocalityGauge point={point} key={point.locality.name}/>) }
     </div>
     <p className="home-constellation-caption">{isError ? <>{strings.home.liveUnavailable} <button type="button" onClick={onRetry}>{strings.retry}</button></> : strings.home.constellationCaption}</p>
   </div>
 }
 
 export default function HomePage() {
-  const { includeDemo } = useDemo()
-  const summary = useSummary(includeDemo)
-  const localities = useLocalities(includeDemo)
-  const trends = useAllTrends(12, includeDemo)
-  const impact = useImpactFeed(includeDemo)
+  const summary = useSummary()
+  const localities = useLocalities()
+  const trends = useAllTrends(12)
+  const impact = useImpactFeed()
   const places = localities.data || []
   const tour = buildPresentTour(places, trends.data?.localities || [], null, false)
   const priority = places.find((item) => item.need?.status === 'OK' && Number.isFinite(item.need.smoothedRate))
@@ -93,7 +90,7 @@ export default function HomePage() {
   const topBarriers = Object.entries(priority?.need?.barrierShares || {}).sort((a, b) => b[1] - a[1]).slice(0, 2)
   const latestImpact = [...(impact.data || [])].sort((a, b) => (b.campDate || '').localeCompare(a.campDate || ''))[0]
   const kpis = homeKpis(summary.data)
-  const presentHref = `/map?tour=1&demo=${includeDemo ? '1' : '0'}`
+  const presentHref = '/map?tour=1'
   const presentDisabled = !localities.isPending && !localities.isError && tour.disabled
 
   return <>
@@ -110,25 +107,25 @@ export default function HomePage() {
           </div>
           {presentDisabled && <p className="home-tour-disabled" role="status">{tour.message}</p>}
         </div>
-        <Constellation localities={places} isPending={localities.isPending} isError={localities.isError} onRetry={() => localities.refetch()} includeDemo={includeDemo}/>
+        <Constellation localities={places} isPending={localities.isPending} isError={localities.isError} onRetry={() => localities.refetch()}/>
       </div>
     </section>
 
     <section className="stats-section" aria-label={strings.home.liveSummary}>
-      <div className="stats-strip-heading page-shell"><span className="eyebrow">{strings.home.liveSummary}</span>{includeDemo && <DemoChip/>}<WakingUpMessage isPending={summary.isPending || localities.isPending || trends.isPending || impact.isPending}/></div>
+      <div className="stats-strip-heading page-shell"><span className="eyebrow">{strings.home.liveSummary}</span><WakingUpMessage isPending={summary.isPending || localities.isPending || trends.isPending || impact.isPending}/></div>
       <div className="page-shell stats-grid home-stats-grid">
         {summary.isPending ? kpis.map((item) => <div className="stat-item" key={item.key}><span className="stat-label">{item.label}</span><span className="stat-skeleton" aria-label={strings.home.loading}/></div>) : summary.isError && !summary.data ? <div className="stats-message" role="alert">{strings.home.summaryUnavailable} <button type="button" onClick={() => summary.refetch()}>{strings.retry}</button></div> : kpis.map((item) => <div className="stat-item" key={item.key}><span className="stat-label">{item.label}</span><span className="stat-value">{item.value === null ? (item.honestEmpty || strings.home.noData) : item.key === 'need' ? <CountUp value={item.value * 100} precision={1} suffix="%"/> : typeof item.value === 'number' ? <CountUp value={item.value}/> : item.value}</span></div>)}
       </div>
     </section>
 
-    {priority && <section className="section-block page-shell home-focus-section"><article className="home-focus-card"><div><span className="eyebrow">{strings.home.todaysFocus}</span><h2>{priority.name}</h2><p>{topBarriers.length ? topBarriers.map(([barrier]) => barrierLabel(barrier)).join(' · ') : strings.home.noBarrierReports}</p><TrendBadge change={priorityTrend?.change4w}/></div><Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(priority.name)}&demo=${includeDemo ? '1' : '0'}`}>{strings.home.openOnMap}<ArrowRight size={16}/></Link></article></section>}
+    {priority && <section className="section-block page-shell home-focus-section"><article className="home-focus-card"><div><span className="eyebrow">{strings.home.todaysFocus}</span><h2>{priority.name}</h2><p>{topBarriers.length ? topBarriers.map(([barrier]) => barrierLabel(barrier)).join(' · ') : strings.home.noBarrierReports}</p><TrendBadge change={priorityTrend?.change4w}/></div><Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(priority.name)}`}>{strings.home.openOnMap}<ArrowRight size={16}/></Link></article></section>}
 
     <section className="section-block page-shell">
       <div className="section-heading"><span className="eyebrow">{strings.home.howEyebrow}</span><h2>{strings.home.howTitle}</h2><p>{strings.home.howDescription}</p></div>
       <div className="workflow-grid">{workflow.map(({ icon: Icon, title, text }, index) => <article className="workflow-step home-workflow-step" key={title}><div className="home-workflow-icon"><Icon size={20}/><span>{String(index + 1).padStart(2, '0')}</span></div><h3>{title}</h3><p>{text}</p></article>)}</div>
     </section>
 
-    {latestImpact && <section className="section-block page-shell home-impact-teaser"><article><div><span className="eyebrow">{strings.home.communityOutcome}</span><h2>{strings.home.youSaidWeDid}</h2><p><strong>{latestImpact.title}</strong> · {latestImpact.locality} · {impactStatusLabel(latestImpact.impactStatus)}</p></div><Link className="button button-secondary" to={`/impact?demo=${includeDemo ? '1' : '0'}`}>{strings.home.seeImpact}<ArrowRight size={16}/></Link></article></section>}
+    {latestImpact && <section className="section-block page-shell home-impact-teaser"><article><div><span className="eyebrow">{strings.home.communityOutcome}</span><h2>{strings.home.youSaidWeDid}</h2><p><strong>{latestImpact.title}</strong> · {latestImpact.locality} · {impactStatusLabel(latestImpact.impactStatus)}</p></div><Link className="button button-secondary" to="/impact">{strings.home.seeImpact}<ArrowRight size={16}/></Link></article></section>}
 
     <section className="section-block page-shell">
       <div className="section-heading"><span className="eyebrow">{strings.home.toolkitEyebrow}</span><h2>{strings.home.toolkitTitle}</h2><p>{strings.home.toolkitDescription}</p></div>

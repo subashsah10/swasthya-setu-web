@@ -1,13 +1,16 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Layout from '../components/Layout.jsx'
 import { AuthContext } from '../context/AuthContext.js'
-import { DemoProvider } from '../context/DemoProvider.jsx'
 import { ToastProvider } from '../ui/Toast.jsx'
 
 vi.mock('../hooks/useData.js', () => ({ useLocalities: () => ({ data: [], isPending: false, isError: false }) }))
 afterEach(cleanup)
+
+function CurrentSearch() {
+  return <output data-testid="current-search">{useLocation().search}</output>
+}
 
 function renderLayout(role, initialEntry = '/map?demo=1') {
   const auth = {
@@ -19,13 +22,11 @@ function renderLayout(role, initialEntry = '/map?demo=1') {
   }
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <DemoProvider>
-        <ToastProvider>
+      <ToastProvider>
         <AuthContext.Provider value={auth}>
-          <Routes><Route element={<Layout />}><Route path="/map" element={<h1>Explore</h1>} /><Route path="/survey" element={<h1>Survey</h1>} /></Route></Routes>
+          <Routes><Route element={<Layout />}><Route path="/map" element={<><h1>Explore</h1><CurrentSearch /></>} /><Route path="/survey" element={<><h1>Survey</h1><CurrentSearch /></>} /></Route></Routes>
         </AuthContext.Provider>
-        </ToastProvider>
-      </DemoProvider>
+      </ToastProvider>
     </MemoryRouter>,
   )
 }
@@ -63,20 +64,12 @@ describe('role-aware shell', () => {
     expect(within(admin.container).getAllByText('Admin').length).toBeGreaterThan(0)
   })
 
-  it('discloses demo data to visitors but only lets NGO and Admin accounts control it', () => {
-    const publicView = renderLayout(null)
-    expect(screen.getByText('You are viewing sample data. Real community responses will replace it.')).toBeInTheDocument()
-    expect(screen.getByText('Demo data')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Include demo data')).not.toBeInTheDocument()
-    publicView.unmount()
-
-    const ngo = renderLayout('NGO')
-    expect(screen.getByLabelText('Include demo data')).toBeInTheDocument()
-    ngo.unmount()
-
+  it('removes demo URL state and exposes no demo controls or labels', async () => {
     renderLayout('ADMIN', '/survey?demo=1')
-    expect(screen.queryByLabelText('Include demo data')).not.toBeInTheDocument()
-    expect(screen.queryByText('You are viewing sample data. Real community responses will replace it.')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Survey' })).toBeInTheDocument()
+    expect(screen.queryByText(/demo data/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/include demo data/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('current-search')).toHaveTextContent(''))
   })
 
   it('opens the command palette with Ctrl+K and closes with Escape', () => {

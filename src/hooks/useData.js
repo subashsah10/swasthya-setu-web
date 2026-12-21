@@ -8,67 +8,66 @@ import {
   getResources,
   getSummary,
 } from '../api/v2.js'
-import { DEFAULT_INCLUDE_DEMO } from '../config.js'
 import { readPublicCache, savePublicCache } from '../lib/publicCache.js'
 
-export function useSummary(includeDemo = DEFAULT_INCLUDE_DEMO) {
-  const cached = readPublicCache('summary', includeDemo)
+export function useSummary() {
+  const cached = readPublicCache('summary')
   return useQuery({
-    queryKey: ['summary', { includeDemo }],
+    queryKey: ['summary'],
     queryFn: async () => {
-      const data = await getSummary({ includeDemo })
-      savePublicCache('summary', includeDemo, data)
+      const data = await getSummary()
+      savePublicCache('summary', data)
       return data
     },
     ...(cached ? { initialData: cached, initialDataUpdatedAt: 0 } : {}),
   })
 }
 
-export function useLocalities(includeDemo = DEFAULT_INCLUDE_DEMO) {
-  const cached = readPublicCache('localities', includeDemo)
+export function useLocalities() {
+  const cached = readPublicCache('localities')
   return useQuery({
-    queryKey: ['localities', { includeDemo }],
+    queryKey: ['localities'],
     queryFn: async () => {
-      const data = await getLocalities({ includeDemo })
-      savePublicCache('localities', includeDemo, data)
+      const data = await getLocalities()
+      savePublicCache('localities', data)
       return data
     },
     ...(cached ? { initialData: cached, initialDataUpdatedAt: 0 } : {}),
   })
 }
 
-export function useAllTrends(weeks = 12, includeDemo = DEFAULT_INCLUDE_DEMO) {
+export function useAllTrends(weeks = 12) {
   return useQuery({
-    queryKey: ['all-trends', { weeks, includeDemo }],
-    queryFn: () => getAllTrends(weeks, { includeDemo }),
+    queryKey: ['all-trends', { weeks }],
+    queryFn: () => getAllTrends(weeks),
   })
 }
 
-export function useImpactFeed(includeDemo = DEFAULT_INCLUDE_DEMO) {
+export function useImpactFeed() {
   return useQuery({
-    queryKey: ['impact-feed', { includeDemo }],
-    queryFn: () => getImpactFeed({ includeDemo }),
+    queryKey: ['impact-feed'],
+    queryFn: () => getImpactFeed(),
   })
 }
 
-export function useRecommendations(campsAvailable = 3, includeDemo = DEFAULT_INCLUDE_DEMO, enabled = true) {
+export function useRecommendations(campsAvailable = 3, enabled = true) {
   return useQuery({
-    queryKey: ['recommendations', { campsAvailable, includeDemo }],
-    queryFn: () => getRecommendations(campsAvailable, { includeDemo }),
+    queryKey: ['recommendations', { campsAvailable }],
+    queryFn: () => getRecommendations(campsAvailable),
     enabled,
   })
 }
 
-export function useResources(includeDemo = DEFAULT_INCLUDE_DEMO) {
+export function useResources() {
   return useQuery({
-    queryKey: ['resources', { includeDemo }],
-    queryFn: () => getResources({ includeDemo }),
+    queryKey: ['resources'],
+    queryFn: () => getResources(),
   })
 }
 
-export function useCamps(includeDemo = DEFAULT_INCLUDE_DEMO) {
+export function useCamps() {
   return useQuery({
-    queryKey: ['camps', { includeDemo }],
-    queryFn: () => getCamps({ includeDemo }),
+    queryKey: ['camps'],
+    queryFn: () => getCamps(),
   })
 }

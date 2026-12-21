@@ -19,7 +19,7 @@ vi.mock('../api/client.js', () => {
 })
 
 import { ApiError, apiRequest } from '../api/client.js'
-import { getAllTrends } from '../api/v2.js'
+import { getAllTrends, getSummary } from '../api/v2.js'
 
 describe('all-trends API fallback', () => {
   beforeEach(() => vi.resetAllMocks())
@@ -48,5 +48,11 @@ describe('all-trends API fallback', () => {
     apiRequest.mockRejectedValueOnce(new ApiError('server error', 500))
     await expect(getAllTrends()).rejects.toMatchObject({ status: 500 })
     expect(apiRequest).toHaveBeenCalledTimes(1)
+  })
+
+  it('forces real-data-only requests even when callers request demo data', async () => {
+    apiRequest.mockResolvedValue({ cityWideStatus: 'OK' })
+    await getSummary({ includeDemo: true })
+    expect(apiRequest).toHaveBeenCalledWith('/api/v2/analytics/summary?includeDemo=false', { skipAuth: true })
   })
 })

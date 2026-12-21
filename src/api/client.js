@@ -1,3 +1,5 @@
+import { effectiveIncludeDemo } from '../config.js'
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL?.trim()
   || (import.meta.env.DEV ? 'http://localhost:8080' : '')
@@ -115,7 +117,7 @@ export async function getLocalities(options = {}) {
 }
 
 export async function getSurveyLocalities(options = {}) {
-  return unwrapCollection(await apiRequest('/api/v2/analytics/localities?includeDemo=true', {
+  return unwrapCollection(await apiRequest(`/api/v2/analytics/localities${queryString({ includeDemo: false })}`, {
     ...options,
     skipAuth: true,
   }))
@@ -143,26 +145,26 @@ export async function getSummary(options = {}) {
 }
 
 export async function getV2Summary({ includeDemo = false } = {}) {
-  const query = queryString({ includeDemo })
+  const query = queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })
   return apiRequest(`/api/v2/analytics/summary${query}`, { skipAuth: true })
 }
 
 export async function getV2LocalityDetail(name, { includeDemo = false } = {}) {
-  const query = queryString({ includeDemo })
+  const query = queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })
   return apiRequest(`/api/v2/analytics/localities/${encodeURIComponent(name)}${query}`, { skipAuth: true })
 }
 
 export async function getV2Compare(localities, { includeDemo = false } = {}) {
   const query = queryString({
     localities: Array.isArray(localities) ? localities.join(',') : localities,
-    includeDemo,
+    includeDemo: effectiveIncludeDemo(includeDemo),
   })
   const response = await apiRequest(`/api/v2/analytics/compare${query}`, { skipAuth: true })
   return unwrapCollection(response)
 }
 
 export async function getV2ImpactFeed({ includeDemo = false } = {}) {
-  const query = queryString({ includeDemo })
+  const query = queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })
   const response = await apiRequest(`/api/v2/public/impact-feed${query}`, { skipAuth: true })
   return unwrapCollection(response)
 }
@@ -170,7 +172,7 @@ export async function getV2ImpactFeed({ includeDemo = false } = {}) {
 export async function getCampRecommendations({ campsAvailable, includeDemo = false }) {
   return apiRequest('/api/v2/camps/recommendations', {
     method: 'POST',
-    body: JSON.stringify({ campsAvailable, includeDemo }),
+    body: JSON.stringify({ campsAvailable, includeDemo: effectiveIncludeDemo(includeDemo) }),
   })
 }
 

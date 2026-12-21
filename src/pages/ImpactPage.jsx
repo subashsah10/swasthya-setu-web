@@ -2,8 +2,6 @@ import { useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Clipboard, HeartPulse, MessageSquareText, Stethoscope, TentTree, Users } from 'lucide-react'
 import { useImpactFeed } from '../hooks/useData.js'
-import { useDemo } from '../context/DemoContext.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
 import { Skeleton } from '../ui/Skeleton.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
@@ -72,16 +70,15 @@ export function ImpactTimelineItem({ item }) {
 }
 
 export default function ImpactPage() {
-  const { includeDemo } = useDemo()
   const location = useLocation()
-  const { data = [], isPending, isError, refetch } = useImpactFeed(includeDemo)
+  const { data = [], isPending, isError, refetch } = useImpactFeed()
   const showToast = useToast()
   const items = useMemo(() => sortImpactFeed(data), [data])
   const totals = useMemo(() => impactTotals(items), [items])
 
   async function sharePage() {
     try {
-      await copyShareableView({ pathname: location.pathname, search: location.search, includeDemo, origin: window.location.origin })
+      await copyShareableView({ pathname: location.pathname, search: location.search, origin: window.location.origin })
       showToast(strings.impact.shareSuccess)
     } catch {
       showToast(strings.impact.shareError)
@@ -91,7 +88,7 @@ export default function ImpactPage() {
   return <section className="workspace-page">
     <div className="workspace-panel impact-page">
       <header className="impact-hero">
-        <div><span className="explore-eyebrow">{strings.impact.eyebrow}</span><h1>{strings.impact.title}</h1><p>{strings.impact.description}</p>{includeDemo && <div className="impact-demo"><DemoChip/></div>}</div>
+        <div><span className="explore-eyebrow">{strings.impact.eyebrow}</span><h1>{strings.impact.title}</h1><p>{strings.impact.description}</p></div>
         <div className="impact-hero-actions"><button className="impact-share" type="button" onClick={sharePage}><Clipboard size={17}/>{strings.impact.share}</button></div>
       </header>
       <WakingUpMessage isPending={isPending}/>

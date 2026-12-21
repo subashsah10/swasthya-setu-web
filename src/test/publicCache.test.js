@@ -4,12 +4,10 @@ import { PUBLIC_CACHE_KEY, readPublicCache, savePublicCache } from '../lib/publi
 describe('public response cache', () => {
   beforeEach(() => localStorage.clear())
 
-  it('stores the latest public payload with a timestamp and separates demo modes', () => {
-    savePublicCache('summary', false, { cityWideRate: 0.3 })
-    savePublicCache('summary', true, { cityWideRate: 0.4 })
+  it('stores the latest real-data payload with a timestamp', () => {
+    savePublicCache('summary', { cityWideRate: 0.3 })
     const stored = JSON.parse(localStorage.getItem(PUBLIC_CACHE_KEY))
-    expect(stored['summary:real'].savedAt).toEqual(expect.any(Number))
-    expect(readPublicCache('summary', false)).toEqual({ cityWideRate: 0.3 })
-    expect(readPublicCache('summary', true)).toEqual({ cityWideRate: 0.4 })
+    expect(stored.summary.savedAt).toEqual(expect.any(Number))
+    expect(readPublicCache('summary')).toEqual({ cityWideRate: 0.3 })
   })
 })

@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Clipboard, Printer, X } from 'lucide-react'
 import { BandBadge } from '../../ui/BandBadge.jsx'
-import { DemoChip } from '../../ui/DemoChip.jsx'
 import { TrendBadge } from '../../ui/TrendBadge.jsx'
 import { barrierLabel, campStatusLabel, campTypeLabel, supportPreferenceLabel } from '../../lib/labels.js'
 import { haversineKm } from '../../lib/geo.js'
@@ -72,7 +71,7 @@ function BarList({ title, entries, labelFor, note }) {
   </div>)}</div>{note && <p className="story-note">{note}</p>}</div>
 }
 
-export function LocalityStory({ locality, rank, total, trend, selectedDate, latestDate, isHistorical = false, resources = [], camps = [], includeDemo = false, canPlan = false, compared = false, compareDisabled = false, onToggleCompare, onCopyLink, onClose, today }) {
+export function LocalityStory({ locality, rank, total, trend, selectedDate, latestDate, isHistorical = false, resources = [], camps = [], canPlan = false, compared = false, compareDisabled = false, onToggleCompare, onCopyLink, onClose, today }) {
   const need = locality.need || {}
   const context = locality.context || {}
   const insufficient = need.status !== 'OK' || !Number.isFinite(need.smoothedRate)
@@ -98,12 +97,11 @@ export function LocalityStory({ locality, rank, total, trend, selectedDate, late
     <p className="story-response-count">{need.count ?? 0} {strings.explore.responsesWord}</p>
     <p className="explore-no-data">{strings.explore.insufficientMessage}</p>
     <Link className="story-survey-link" to={`/survey?locality=${encodeURIComponent(locality.name)}`}>{strings.explore.takeSurvey}</Link>
-    {includeDemo && <DemoChip/>}
     <p className="explore-caution">{strings.explore.caution}</p>
   </section>
 
   return <section className="explore-story explore-story-print" aria-live="polite">
-    <div className="story-print-meta">{includeDemo && <DemoChip/>}<span>{strings.explore.briefDate} {readableDate(today)}</span></div>
+    <div className="story-print-meta"><span>{strings.explore.briefDate} {readableDate(today)}</span></div>
     <div className="story-header"><div><span className="explore-eyebrow">{strings.explore.localityStory}</span><h2>{locality.name}</h2><span className="story-priority">{strings.explore.priority} #{rank} {strings.explore.of} {total}</span></div><div className="story-header-actions">{isHistorical && <span>{strings.explore.latestLabel}</span>}<BandBadge band={need.band || 'NO_DATA'}/><button type="button" className="explore-close-story" aria-label={strings.explore.closeStory} onClick={onClose}><X size={18}/></button></div></div>
     <strong className="explore-big-rate">{percent(need.smoothedRate)}</strong>
     <ConfidenceBar need={need}/>

@@ -3,7 +3,7 @@ import {
   apiRequest,
   queryString,
 } from './client.js'
-import { DEFAULT_INCLUDE_DEMO } from '../config.js'
+import { DEFAULT_INCLUDE_DEMO, effectiveIncludeDemo } from '../config.js'
 import {
   normalizeAllTrends,
   normalizeCampOutcome,
@@ -18,14 +18,14 @@ import {
 
 export async function getSummary({ includeDemo = DEFAULT_INCLUDE_DEMO } = {}) {
   return normalizeSummary(await apiRequest(
-    `/api/v2/analytics/summary${queryString({ includeDemo })}`,
+    `/api/v2/analytics/summary${queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })}`,
     { skipAuth: true },
   ))
 }
 
 export async function getLocalities({ includeDemo = DEFAULT_INCLUDE_DEMO } = {}) {
   return normalizeLocalities(await apiRequest(
-    `/api/v2/analytics/localities${queryString({ includeDemo })}`,
+    `/api/v2/analytics/localities${queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })}`,
     { skipAuth: true },
   ))
 }
@@ -36,14 +36,14 @@ export async function getLocalityTrend(
   { includeDemo = DEFAULT_INCLUDE_DEMO } = {},
 ) {
   const path = `/api/v2/analytics/localities/${encodeURIComponent(name)}/trend`
-  const payload = await apiRequest(`${path}${queryString({ weeks, includeDemo })}`, { skipAuth: true })
+  const payload = await apiRequest(`${path}${queryString({ weeks, includeDemo: effectiveIncludeDemo(includeDemo) })}`, { skipAuth: true })
   return normalizeLocalityTrend(payload)
 }
 
 export async function getAllTrends(weeks = 12, { includeDemo = DEFAULT_INCLUDE_DEMO } = {}) {
   try {
     const payload = await apiRequest(
-      `/api/v2/analytics/trends${queryString({ weeks, includeDemo })}`,
+      `/api/v2/analytics/trends${queryString({ weeks, includeDemo: effectiveIncludeDemo(includeDemo) })}`,
       { skipAuth: true },
     )
     return normalizeAllTrends(payload)
@@ -60,7 +60,7 @@ export async function getAllTrends(weeks = 12, { includeDemo = DEFAULT_INCLUDE_D
 
 export async function getImpactFeed({ includeDemo = DEFAULT_INCLUDE_DEMO } = {}) {
   const payload = await apiRequest(
-    `/api/v2/public/impact-feed${queryString({ includeDemo })}`,
+    `/api/v2/public/impact-feed${queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })}`,
     { skipAuth: true },
   )
   return normalizeImpactFeed(payload)
@@ -72,7 +72,7 @@ export async function getRecommendations(
 ) {
   const payload = await apiRequest('/api/v2/camps/recommendations', {
     method: 'POST',
-    body: JSON.stringify({ campsAvailable, includeDemo }),
+    body: JSON.stringify({ campsAvailable, includeDemo: effectiveIncludeDemo(includeDemo) }),
   })
   return normalizeRecommendations(payload)
 }
@@ -101,7 +101,7 @@ export async function getCampImpact(campId) {
 }
 
 export async function getResources({ includeDemo = DEFAULT_INCLUDE_DEMO, ...options } = {}) {
-  const payload = await apiRequest(`/api/resources${queryString({ includeDemo })}`, {
+  const payload = await apiRequest(`/api/resources${queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })}`, {
     ...options,
     skipAuth: options.skipAuth ?? true,
   })
@@ -109,6 +109,6 @@ export async function getResources({ includeDemo = DEFAULT_INCLUDE_DEMO, ...opti
 }
 
 export async function getCamps({ includeDemo = DEFAULT_INCLUDE_DEMO } = {}) {
-  const payload = await apiRequest(`/api/camps${queryString({ includeDemo })}`, { skipAuth: true })
+  const payload = await apiRequest(`/api/camps${queryString({ includeDemo: effectiveIncludeDemo(includeDemo) })}`, { skipAuth: true })
   return normalizeCamps(payload)
 }

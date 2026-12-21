@@ -7,7 +7,6 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { strings } from '../../strings.js'
 import { buildGaugeIcon } from './gaugeIcon.js'
 import { selectLocalityInUrl } from './urlState.js'
-import { useDemo } from '../../context/DemoContext.js'
 import { useAllTrends, useCamps, useLocalities, useRecommendations, useResources, useSummary } from '../../hooks/useData.js'
 import { useAuth } from '../../context/useAuth.js'
 import { barrierLabel, campStatusLabel, campTypeLabel, resourceCategoryLabel } from '../../lib/labels.js'
@@ -259,7 +258,6 @@ function OverlayStatus({ enabled, query, loadingText, errorText, emptyText, hasI
 }
 
 export default function ExplorePage() {
-  const { includeDemo } = useDemo()
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const [search, setSearch] = useState('')
@@ -284,14 +282,14 @@ export default function ExplorePage() {
   const overlayRefs = useMemo(() => ({ topbar: topbarRef, panel: panelRef, legend: legendRef, timeline: timelineRef }), [])
   const { user } = useAuth()
   const showToast = useToast()
-  const localityQuery = useLocalities(includeDemo)
-  const resourceQuery = useResources(includeDemo)
-  const campQuery = useCamps(includeDemo)
-  const trendQuery = useAllTrends(12, includeDemo)
-  const summaryQuery = useSummary(includeDemo)
+  const localityQuery = useLocalities()
+  const resourceQuery = useResources()
+  const campQuery = useCamps()
+  const trendQuery = useAllTrends(12)
+  const summaryQuery = useSummary()
   const plannerRole = user?.role === 'NGO' || user?.role === 'ADMIN'
   const tourActive = params.get('tour') === '1'
-  const recommendationsQuery = useRecommendations(3, includeDemo, tourActive && plannerRole && tourStep === 4)
+  const recommendationsQuery = useRecommendations(3, tourActive && plannerRole && tourStep === 4)
   const localities = localityQuery.data ?? EMPTY_LOCALITIES
   const resources = resourceQuery.data || []
   const camps = campQuery.data || []
@@ -440,7 +438,7 @@ export default function ExplorePage() {
   }
   async function copyCurrentLink() {
     try {
-      await copyShareableView({ pathname: location.pathname, search: location.search, includeDemo, origin: window.location.origin })
+      await copyShareableView({ pathname: location.pathname, search: location.search, origin: window.location.origin })
       showToast(strings.explore.copyLinkSuccess)
     } catch {
       showToast(strings.explore.copyLinkError)
@@ -485,7 +483,7 @@ export default function ExplorePage() {
   return <section className={`explore-workspace${collapsed ? ' panel-collapsed' : ''}${mobileSnap === 'peek' ? ' snap-peek' : ` snap-${mobileSnap}`}`} aria-label={strings.explore.mapAriaLabel}>
     <div className="explore-map-area">
       <div className="explore-topbar" ref={topbarRef}>
-        <div className="explore-map-header"><span className="explore-live-indicator"><i/> {strings.explore.mapContext}</span><span>{summaryQuery.data?.generatedAt ? `${strings.explore.updated} ${relativeTime(summaryQuery.data.generatedAt)}` : ''}</span><WakingUpMessage isPending={fetching}/><Link className="explore-present-button" to={`?tour=1&demo=${includeDemo ? '1' : '0'}`}><Presentation size={15}/>{strings.home.present}</Link></div>
+        <div className="explore-map-header"><span className="explore-live-indicator"><i/> {strings.explore.mapContext}</span><span>{summaryQuery.data?.generatedAt ? `${strings.explore.updated} ${relativeTime(summaryQuery.data.generatedAt)}` : ''}</span><WakingUpMessage isPending={fetching}/><Link className="explore-present-button" to="?tour=1"><Presentation size={15}/>{strings.home.present}</Link></div>
         <LayerControls layer={layer} barrier={activeBarrier} barrierOptions={barrierOptions} onLayerChange={changeLayer} onBarrierChange={changeBarrier} overlays={overlays} onToggleOverlay={toggleOverlay} resourceCount={mappedResources.length} campCount={mappableCamps.length}/>
         <button type="button" className="explore-reset-view" onClick={() => setResetVersion((value) => value + 1)}><LocateFixed size={15}/>{strings.explore.resetView}</button>
       </div>
@@ -528,7 +526,7 @@ export default function ExplorePage() {
           <span>{tourStep + 1} / 5</span><h2 id="present-tour-title">{[strings.home.tourOverviewTitle, strings.home.tourLocalityTitle, strings.home.tourBarrierTitle, strings.home.tourTimelineTitle, strings.home.tourActionTitle][tourStep]}</h2>
           <p>{tourStep === 4 && plannerRole && (recommendationsQuery.isError || (recommendationsQuery.isSuccess && !recommendationsQuery.data?.recommendations?.length)) ? strings.home.tourRecommendationUnavailable : tourModel.steps[tourStep]}</p>
           {tourStep === 4 && plannerRole && recommendationsQuery.data?.recommendations?.[0] && <p className="present-tour-recommendation"><strong>{strings.home.tourTopRecommendation}:</strong> {recommendationsQuery.data.recommendations[0].locality}</p>}
-          {tourStep === 4 && !plannerRole && <Link to={`/impact?demo=${includeDemo ? '1' : '0'}`}>{strings.home.tourOpenImpact}<ArrowRight size={15}/></Link>}
+          {tourStep === 4 && !plannerRole && <Link to="/impact">{strings.home.tourOpenImpact}<ArrowRight size={15}/></Link>}
           <div className="present-tour-actions"><button type="button" onClick={() => goToTourStep(tourStep - 1)} disabled={tourStep === 0}><ArrowLeft size={15}/>{strings.home.tourBack}</button><button type="button" onClick={tourStep === 4 ? exitPresentTour : () => goToTourStep(tourStep + 1)}>{tourStep === 4 ? strings.home.tourExit : strings.home.tourNext}<ArrowRight size={15}/></button></div>
         </>}
       </section>}
@@ -549,7 +547,6 @@ export default function ExplorePage() {
         isHistorical={isHistoricalWeek}
         resources={resources}
         camps={camps}
-        includeDemo={includeDemo}
         canPlan={plannerRole}
         compared={selected ? compareLocalities.includes(selected.name) : false}
         compareDisabled={compareLocalities.length >= 3}
@@ -559,7 +556,7 @@ export default function ExplorePage() {
         today={today}
       /> : <div className="explore-placeholder"><MapPin size={24}/><p>{strings.explore.selectHint}</p></div>}</div>
     </aside>
-    {compareLocalities.length > 0 && <Link className="explore-compare-float" to={`/compare?${new URLSearchParams({ l: compareLocalities.join(','), demo: includeDemo ? '1' : '0' }).toString()}`}><GitCompareArrows size={16}/>{strings.explore.compareButton} ({compareLocalities.length})</Link>}
+    {compareLocalities.length > 0 && <Link className="explore-compare-float" to={`/compare?${new URLSearchParams({ l: compareLocalities.join(',') }).toString()}`}><GitCompareArrows size={16}/>{strings.explore.compareButton} ({compareLocalities.length})</Link>}
     {collapsed && <button type="button" className="explore-reopen-panel" onClick={() => setCollapsed(false)} aria-label={strings.explore.openPanel}><PanelRightOpen size={18}/></button>}
   </section>
 }

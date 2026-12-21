@@ -2,12 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Activity, ClipboardList, FileClock, MapPinned, Plus, Settings2, ShieldAlert, Users, X } from 'lucide-react'
 import { apiRequest, unwrapCollection } from '../api/client.js'
 import { useAuth } from '../context/useAuth.js'
-import { useDemo } from '../context/DemoContext.js'
 import { useLocalities } from '../hooks/useData.js'
 import { validatePasswordChange } from '../features/operationsModel.js'
 import { useToast } from '../ui/useToast.js'
 import { strings } from '../strings.js'
-import { DemoChip } from '../ui/DemoChip.jsx'
 import { resourceCategoryLabel } from '../lib/labels.js'
 
 const adminTabs = [
@@ -40,10 +38,11 @@ function AdminFeedback({ error, notice }) {
   return <>{error && <div className="inline-alert" role="alert">{error}</div>}{notice && <p className="success-message" role="status">{notice}</p>}</>
 }
 
-function SurveyRow({ survey, onAction }) {
+function SurveyRow({ survey, onAction, onDelete }) {
   const [reviewStatus, setReviewStatus] = useState(survey.reviewStatus || 'APPROVED')
   const [status, setStatus] = useState((survey.status || 'OPEN').toUpperCase())
   const [busy, setBusy] = useState('')
+  const [deleting, setDeleting] = useState(false)
 
   async function saveReview() {
     setBusy('review')
@@ -63,6 +62,14 @@ function SurveyRow({ survey, onAction }) {
     setBusy('')
   }
 
+  async function deleteSurvey() {
+    const reference = survey.submissionRef || survey.id
+    if (!window.confirm(`Permanently delete survey ${reference}? This cannot be undone.`)) return
+    setDeleting(true)
+    await onDelete(survey)
+    setDeleting(false)
+  }
+
   return (
     <tr>
       <td><strong>{survey.submissionRef || `#${survey.id}`}</strong><small>{survey.createdAt || survey.timestamp || '—'}</small></td>
@@ -71,13 +78,14 @@ function SurveyRow({ survey, onAction }) {
       <td><span className="admin-status-chip">{survey.severity || '—'}</span></td>
       <td><div className="admin-inline-action"><select value={reviewStatus} onChange={(event) => setReviewStatus(event.target.value)} aria-label={`Review status for survey ${survey.id}`}><option value="APPROVED">Approved</option><option value="FLAGGED">Flagged</option><option value="DUPLICATE">Duplicate</option></select><button type="button" className="admin-mini-button" disabled={busy !== '' || reviewStatus === survey.reviewStatus} onClick={saveReview}>{busy === 'review' ? 'Saving…' : 'Save'}</button></div></td>
       <td><div className="admin-inline-action"><select value={status} onChange={(event) => setStatus(event.target.value)} aria-label={`Resolution status for survey ${survey.id}`}><option value="OPEN">Open</option><option value="IN_PROGRESS">In Progress</option><option value="RESOLVED">Resolved</option></select><button type="button" className="admin-mini-button" disabled={busy !== '' || status === (survey.status || 'OPEN').toUpperCase()} onClick={saveStatus}>{busy === 'status' ? 'Saving…' : 'Save'}</button></div></td>
-      <td>{survey.demoData && <span className="tiny-badge demo-badge">Demo</span>}{survey.feedback && <details className="survey-feedback"><summary>View feedback</summary><p>{survey.feedback}</p></details>}</td>
+      <td>{survey.feedback && <details className="survey-feedback"><summary>View feedback</summary><p>{survey.feedback}</p></details>}</td>
+      <td><button type="button" className="admin-mini-button danger-action" aria-label={`Delete survey ${survey.submissionRef || survey.id}`} disabled={deleting || busy !== ''} onClick={deleteSurvey}>{deleting ? 'Deleting…' : 'Delete'}</button></td>
     </tr>
   )
 }
 
-function SurveysTab({ records, onAction }) {
-  return records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Reference</th><th>Locality</th><th>Concern &amp; support</th><th>Severity</th><th>Review status</th><th>Issue status</th><th>Notes</th></tr></thead><tbody>{records.map((survey) => <SurveyRow key={survey.id} survey={survey} onAction={onAction} />)}</tbody></table></div> : <TableEmpty>No survey submissions are available.</TableEmpty>
+function SurveysTab({ records, onAction, onDelete }) {
+  return records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Reference</th><th>Locality</th><th>Concern &amp; support</th><th>Severity</th><th>Review status</th><th>Issue status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>{records.map((survey) => <SurveyRow key={survey.id} survey={survey} onAction={onAction} onDelete={onDelete} />)}</tbody></table></div> : <TableEmpty>No survey submissions are available.</TableEmpty>
 }
 
 function ResourceModal({ resource, onClose, onAction }) {
@@ -187,7 +195,7 @@ function LocalitiesTab({ records, onAction }) {
   const [editing, setEditing] = useState(undefined)
   return <>
     <div className="admin-panel-toolbar"><p>{records.length} localities. Add coordinates to make an area mappable.</p><button className="button button-primary" type="button" onClick={() => setEditing(null)}><Plus size={15} /> Add locality</button></div>
-    {records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Locality</th><th>Latitude</th><th>Longitude</th><th>Data source</th><th>Action</th></tr></thead><tbody>{records.map((item) => <tr key={item.id || item.name}><td><strong>{item.name}</strong></td><td>{item.latitude ?? 'Not set'}</td><td>{item.longitude ?? 'Not set'}</td><td>{item.demoData ? <span className="tiny-badge demo-badge">Demo</span> : <span className="tiny-badge verified-tag">Community</span>}</td><td><button className="admin-mini-button" type="button" onClick={() => setEditing(item)}>Edit coordinates</button></td></tr>)}</tbody></table></div> : <TableEmpty>No localities are available.</TableEmpty>}
+    {records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Locality</th><th>Latitude</th><th>Longitude</th><th>Action</th></tr></thead><tbody>{records.map((item) => <tr key={item.id || item.name}><td><strong>{item.name}</strong></td><td>{item.latitude ?? 'Not set'}</td><td>{item.longitude ?? 'Not set'}</td><td><button className="admin-mini-button" type="button" onClick={() => setEditing(item)}>Edit coordinates</button></td></tr>)}</tbody></table></div> : <TableEmpty>No localities are available.</TableEmpty>}
     {editing !== undefined && <LocalityModal locality={editing} onClose={() => setEditing(undefined)} onAction={onAction} />}
   </>
 }
@@ -226,7 +234,6 @@ function UsersTab({ records, onAction }) {
 function ConfigTab({ config, onAction }) {
   const [form, setForm] = useState(config || {})
   const [busy, setBusy] = useState(false)
-  const [resetting, setResetting] = useState(false)
   const total = weights.reduce((sum, [key]) => sum + (Number(form[key]) || 0), 0)
   const thresholdValid = Number.isInteger(Number(form.minResponseThreshold)) && Number(form.minResponseThreshold) >= 1
   const valid = total === 100 && thresholdValid && weights.every(([key]) => Number.isInteger(Number(form[key])) && Number(form[key]) >= 0)
@@ -239,13 +246,6 @@ function ConfigTab({ config, onAction }) {
     await onAction(() => apiRequest('/api/admin/chgs-config', { method: 'PUT', body: JSON.stringify(payload) }), 'CHGS configuration saved.')
     setBusy(false)
   }
-  async function resetDemo() {
-    if (!window.confirm('Reset demo survey data? Only demo survey records will be re-seeded. Real citizen surveys remain untouched.')) return
-    setResetting(true)
-    const success = await onAction(() => apiRequest('/api/admin/demo/reset', { method: 'POST' }), 'Demo data reset completed.')
-    setResetting(false)
-    return success
-  }
   return <div className="config-admin-grid">
     <form className="config-editor" onSubmit={save}>
       <p>{strings.admin.legacyScoringNote}</p>
@@ -255,7 +255,6 @@ function ConfigTab({ config, onAction }) {
       {!valid && <p className="form-error" role="alert">{total !== 100 ? `Weights must total 100%. Current total: ${total}%.` : 'Minimum response threshold must be a whole number of at least 1.'}</p>}
       <button className="button button-primary" type="submit" disabled={!valid || busy}>{busy ? 'Saving…' : 'Save CHGS configuration'}</button>
     </form>
-    <aside className="demo-reset-card"><span className="reset-icon"><ShieldAlert size={20} /></span><span className="eyebrow">Demo data controls</span><h2>Reset demo data</h2><p>Re-seeds demo survey examples for previews. Existing real citizen survey submissions are not changed.</p><button type="button" className="button button-outline" onClick={resetDemo} disabled={resetting}>{resetting ? 'Resetting…' : 'Reset Demo Data'}</button></aside>
   </div>
 }
 
@@ -264,16 +263,10 @@ function AuditTab({ records }) {
 }
 
 function AdminTools({ onAction }) {
-  const { includeDemo } = useDemo()
-  const localitiesQuery = useLocalities(includeDemo)
+  const localitiesQuery = useLocalities(false)
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [passwordError, setPasswordError] = useState('')
   const [passwordBusy, setPasswordBusy] = useState(false)
-
-  async function resetDemo() {
-    if (!window.confirm(strings.adminTools.resetConfirm)) return
-    if (await onAction(() => apiRequest('/api/admin/demo/reset', { method: 'POST' }), strings.adminTools.resetSuccess)) await localitiesQuery.refetch()
-  }
 
   async function backfill() {
     if (!window.confirm(strings.adminTools.backfillConfirm)) return
@@ -292,10 +285,9 @@ function AdminTools({ onAction }) {
   }
 
   return <div className="admin-tools-grid">
-    <article className="admin-tool-card"><span className="eyebrow">{strings.adminTools.demoTitle}</span><h2>{strings.adminTools.demoTitle}</h2><p>{strings.adminTools.demoDescription}</p><button type="button" className="button button-outline" onClick={resetDemo}>{strings.adminTools.reset}</button></article>
     <article className="admin-tool-card"><span className="eyebrow">{strings.adminTools.backfillTitle}</span><h2>{strings.adminTools.backfillTitle}</h2><p>{strings.adminTools.backfillDescription}</p><button type="button" className="button button-outline" onClick={backfill}>{strings.adminTools.backfill}</button></article>
     <form className="admin-tool-card" onSubmit={changePassword}><span className="eyebrow">{strings.adminTools.passwordTitle}</span><h2>{strings.adminTools.passwordTitle}</h2><label>{strings.adminTools.currentPassword}<input type="password" autoComplete="current-password" value={passwords.currentPassword} onChange={(event) => setPasswords((current) => ({ ...current, currentPassword: event.target.value }))} required/></label><label>{strings.adminTools.newPassword}<input type="password" autoComplete="new-password" minLength={12} value={passwords.newPassword} onChange={(event) => setPasswords((current) => ({ ...current, newPassword: event.target.value }))} required/></label><label>{strings.adminTools.confirmPassword}<input type="password" autoComplete="new-password" minLength={12} value={passwords.confirmPassword} onChange={(event) => setPasswords((current) => ({ ...current, confirmPassword: event.target.value }))} required/></label>{passwordError && <p className="form-error" role="alert">{passwordError}</p>}<button className="button button-primary" type="submit" disabled={passwordBusy}>{strings.adminTools.updatePassword}</button></form>
-    <section className="admin-tool-card admin-tool-localities"><div><span className="eyebrow">{strings.adminTools.localityTitle}</span><h2>{strings.adminTools.localityTitle}</h2>{includeDemo && <DemoChip/>}</div>{localitiesQuery.isPending ? <div className="loading-panel" role="status">{strings.compare.loading}</div> : localitiesQuery.isError ? <div className="inline-alert" role="alert">{strings.adminTools.loadError} <button type="button" onClick={() => localitiesQuery.refetch()}>{strings.retry}</button></div> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>{strings.explore.title}</th><th>{strings.adminTools.population}</th><th>{strings.adminTools.catchmentRadius}</th></tr></thead><tbody>{localitiesQuery.data.map((item) => <tr key={item.name}><td>{item.name}</td><td>{item.population?.toLocaleString() ?? strings.adminTools.noValue}</td><td>{item.catchmentRadiusKm == null ? strings.adminTools.noValue : `${item.catchmentRadiusKm} ${strings.adminTools.kilometers}`}</td></tr>)}</tbody></table></div>}</section>
+    <section className="admin-tool-card admin-tool-localities"><div><span className="eyebrow">{strings.adminTools.localityTitle}</span><h2>{strings.adminTools.localityTitle}</h2></div>{localitiesQuery.isPending ? <div className="loading-panel" role="status">{strings.compare.loading}</div> : localitiesQuery.isError ? <div className="inline-alert" role="alert">{strings.adminTools.loadError} <button type="button" onClick={() => localitiesQuery.refetch()}>{strings.retry}</button></div> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>{strings.explore.title}</th><th>{strings.adminTools.population}</th><th>{strings.adminTools.catchmentRadius}</th></tr></thead><tbody>{localitiesQuery.data.map((item) => <tr key={item.name}><td>{item.name}</td><td>{item.population?.toLocaleString() ?? strings.adminTools.noValue}</td><td>{item.catchmentRadiusKm == null ? strings.adminTools.noValue : `${item.catchmentRadiusKm} ${strings.adminTools.kilometers}`}</td></tr>)}</tbody></table></div>}</section>
   </div>
 }
 
@@ -369,6 +361,12 @@ export default function AdminPage() {
     }
   }
 
+  async function deleteSurvey(survey) {
+    const reference = survey.submissionRef || survey.id
+    const success = await performAction(() => apiRequest(`/api/admin/surveys/${encodeURIComponent(survey.id)}`, { method: 'DELETE' }), `Survey ${reference} deleted.`)
+    if (success) setRecords((current) => current.filter((item) => item.id !== survey.id))
+  }
+
   if (!isAdmin) {
     return <section className="page-shell page-section admin-restricted">
       <div className="restricted-card"><span className="restricted-icon"><ShieldAlert size={24} /></span><span className="eyebrow">Administrator access</span><h1>Access restricted</h1><p>The Admin Command Center is available to authenticated ADMIN accounts only. Sign in with an administrator account to continue.</p><button className="button button-primary" type="button" onClick={openLoginModal}>Open Login Modal</button></div>
@@ -382,7 +380,7 @@ export default function AdminPage() {
     <AdminFeedback error={error} notice={notice} />
     <section id="admin-tab-panel" className="admin-tab-panel" role="tabpanel" aria-labelledby={`admin-tab-${activeTab}`} tabIndex={0}>
       {loading ? <div className="loading-panel" role="status">Loading protected administrator data…</div> : <>
-        {activeTab === 'surveys' && <SurveysTab records={records} onAction={performAction} />}
+        {activeTab === 'surveys' && <SurveysTab records={records} onAction={performAction} onDelete={deleteSurvey} />}
         {activeTab === 'resources' && <ResourcesTab records={records} onAction={performAction} />}
         {activeTab === 'localities' && <LocalitiesTab records={records} onAction={performAction} />}
         {activeTab === 'users' && <UsersTab records={records} onAction={performAction} />}
