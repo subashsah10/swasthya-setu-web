@@ -15,4 +15,5 @@
 - With `VITE_INCLUDE_DEMO_DEFAULT=true`, a public visitor sees sample-inclusive data pages, the “Demo data” chip, and the sample-data notice, but no demo checkbox. With `VITE_INCLUDE_DEMO_DEFAULT=false`, a public visitor sees real-only data pages with no chip or notice unless the link explicitly includes `?demo=1`; public visitors never see the checkbox. The survey never shows the checkbox or notice, and its locality list and submission are independent of this setting.
 - [ ] A knowledgeable reviewer has checked the privacy note, including indefinite retention, administrator deletion, and the contact email.
 - Wording needs approval from a knowledgeable reviewer before the pilot.
-- [ ] Rollback known: Vercel Instant Rollback.
+- [ ] Rollback uses Vercel Instant Rollback; the `/map-classic` route was removed.
+- `/ui-kit` remains development-only, guarded by `import.meta.env.DEV`.

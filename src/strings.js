@@ -22,6 +22,12 @@ export const strings = {
   demoData: 'Demo data',
   includeDemoData: 'Include demo data',
   demoDataNotice: 'You are viewing sample data. Real community responses will replace it.',
+  trend: {
+    rising: 'Up {points} points in 4 weeks, more unmet need reported',
+    falling: 'Down {points} points in 4 weeks, less unmet need reported',
+    flat: 'No clear change in unmet need reported over 4 weeks',
+    unavailable: 'Trend unavailable',
+  },
   wakingUp: 'Server is waking up, this can take up to a minute',
   retry: 'Retry',
   explore: {
@@ -338,6 +344,7 @@ export const strings = {
   survey: {
     draftSaved: 'Draft saved on this device.',
     areaLink: 'See how your area is doing',
+    returnToIntro: 'Back to introduction',
     // Wording needs approval from a knowledgeable reviewer before the pilot.
     privacyNote: 'The survey does not ask for names, phone numbers or street addresses. Please do not include them in free text. Responses are stored indefinitely; only a project administrator can delete them.',
     privacyContact: privacyContactText,

@@ -17,6 +17,11 @@
 .demo-switch input { width: 18px; height: 18px; accent-color: var(--brand-500); }
 .demo-chip { min-height: 28px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; background: #fff2c7; color: #725800; padding: 5px 9px; font-size: 12px; font-weight: 800; }
 .demo-chip span { width: 7px; height: 7px; border-radius: 50%; background: #725800; }
+.trend-badge { max-width: 100%; min-height: 32px; display: inline-flex; align-items: flex-start; gap: 5px; border-radius: 999px; background: var(--surface-muted); color: var(--text-muted); padding: 6px 9px; font-size: 11px; font-weight: 800; line-height: 1.35; }
+.trend-badge > svg { flex: 0 0 auto; margin-top: 1px; }
+.trend-badge.is-rising { background: color-mix(in srgb, var(--critical) 12%, var(--surface)); color: var(--critical-text); }
+.trend-badge.is-falling { background: color-mix(in srgb, var(--low) 15%, var(--surface)); color: var(--low-text); }
+.trend-badge.is-neutral { background: var(--surface-muted); color: var(--text-muted); }
 .top-login { min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); padding: 8px 12px; font-weight: 700; }
 .icon-button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); }
 .icon-button:hover { background: var(--surface-muted); }

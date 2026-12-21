@@ -16,6 +16,7 @@
 .compare-locality-chip > strong { color: var(--text); font-size: 12px; }
 .compare-locality-chip > span { color: var(--text-muted); font-size: 10px; }
 .compare-locality-chip .band-badge { min-height: 25px; padding: 4px 6px; font-size: 9px; }
+.compare-locality-chip > .trend-badge { white-space: normal; }
 .compare-locality-chip > button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--text-muted); }
 .compare-locality-chip > button:hover { background: var(--surface); color: var(--text); }
 .compare-add-form { display: flex; align-items: center; gap: 8px; margin-top: 12px; }

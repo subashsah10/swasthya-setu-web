@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Bus, CheckCircle2, CircleHelp, Clock3, Eye, EyeOff, HeartHandshake, Hospital, Info, Languages, MapPin, Pill, ShieldCheck, Stethoscope, Wallet } from 'lucide-react'
 import { getSurveyLocalities, submitSurveyV2 } from '../api/client.js'
@@ -89,6 +89,7 @@ function getSubmissionError(error) {
 export default function SurveyPage() {
   const [searchParams] = useSearchParams()
   const { includeDemo } = useDemo()
+  const questionLegendRef = useRef(null)
   const [initialDraft] = useState(readSurveyDraft)
   const [localities, setLocalities] = useState([])
   const [localityError, setLocalityError] = useState('')
@@ -113,6 +114,15 @@ export default function SurveyPage() {
   const activeStepIndex = Math.max(0, Math.min(stepIndex, visibleQuestions.length - 1))
   const currentQuestion = visibleQuestions[activeStepIndex]
   const isLastQuestion = activeStepIndex === visibleQuestions.length - 1
+
+  useEffect(() => {
+    if (!started || submissionComplete) return
+    const legend = questionLegendRef.current
+    if (!legend) return
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    legend.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    legend.focus({ preventScroll: true })
+  }, [activeStepIndex, currentQuestion.id, started, submissionComplete])
 
   useEffect(() => {
     if (started && !submissionComplete) saveSurveyDraft({ answers, started, stepIndex: activeStepIndex })
@@ -216,11 +226,7 @@ export default function SurveyPage() {
   function goBack() {
     setFieldError('')
     setSubmissionError('')
-    if (activeStepIndex === 0) {
-      setStarted(false)
-      return
-    }
-    setStepIndex(activeStepIndex - 1)
+    setStepIndex((current) => Math.max(0, current - 1))
   }
 
   async function submitResponse() {
@@ -410,7 +416,7 @@ export default function SurveyPage() {
         </div>
       ) : !started ? (
         <div className="form-card grid gap-5">
-          <h2 className="survey-intro-title text-2xl font-semibold">{surveyIntro.title}</h2>
+          <h2 className="survey-intro-title text-2xl font-semibold" id="survey-intro">{surveyIntro.title}</h2>
           <p className="text-base text-slate-600">{surveyIntro.duration}</p>
           <button className="button button-primary button-large min-h-11 w-full sm:w-fit" onClick={() => setStarted(true)} type="button">
             {surveyIntro.startLabel} <ArrowRight size={17} />
@@ -450,7 +456,7 @@ export default function SurveyPage() {
           </div>
 
           <fieldset key={currentQuestion.id} className="survey-question-panel grid gap-4 border-0 p-0">
-            <legend className="text-xl font-semibold leading-snug text-slate-900 sm:text-2xl">
+            <legend ref={questionLegendRef} tabIndex={-1} className="text-xl font-semibold leading-snug text-slate-900 sm:text-2xl">
               {currentQuestion.label}
               {!currentQuestion.optional && <span className="text-red-700" aria-hidden="true"> *</span>}
               {currentQuestion.optional && <span className="ml-2 text-sm font-normal text-slate-500">Optional</span>}
@@ -469,14 +475,16 @@ export default function SurveyPage() {
           )}
 
           <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <button
-              className="button button-outline min-h-11 w-full sm:w-auto"
-              type="button"
-              onClick={goBack}
-              disabled={isSubmitting}
-            >
-              <ArrowLeft size={17} /> Back
-            </button>
+            {activeStepIndex === 0
+              ? <a className="button button-text min-h-11 w-full sm:w-auto" href="#survey-intro" onClick={(event) => { event.preventDefault(); setStarted(false) }}>{strings.survey.returnToIntro}</a>
+              : <button
+                className="button button-outline min-h-11 w-full sm:w-auto"
+                type="button"
+                onClick={goBack}
+                disabled={isSubmitting}
+              >
+                <ArrowLeft size={17} /> Back
+              </button>}
             <div className="flex flex-col gap-3 sm:flex-row">
               {currentQuestion.optional && (
                 <button

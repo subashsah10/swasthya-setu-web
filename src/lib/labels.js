@@ -21,20 +21,35 @@ const labels = {
     INSUFFICIENT_SNAPSHOTS: 'Not enough data yet', MEASURED: 'Measured',
   },
   confidence: { HIGH: 'High confidence', MEDIUM: 'Medium confidence', LOW: 'Low confidence' },
-  bands: { LOW: 'Low', MODERATE: 'Moderate', HIGH: 'High', CRITICAL: 'Critical' },
+  bands: {
+    LOW: 'Low', MODERATE: 'Moderate', HIGH: 'High', CRITICAL: 'Critical',
+    NO_DATA: 'Not enough responses yet', INSUFFICIENT_DATA: 'Insufficient data',
+  },
   resourceCategories: {
     HOSPITAL: 'Hospital', CLINIC: 'Clinic', PHARMACY: 'Pharmacy',
     HEALTH_CENTER: 'Health centre', PRIMARY_HEALTH_CENTER: 'Primary health centre',
-    PHC: 'Primary health centre', NGO_ORGANIZATION: 'Community organisation',
+    GOVERNMENT_HOSPITAL: 'Government hospital',
+    PHC: 'Primary health centre', CHC: 'Community health centre',
+    NGO_ORGANIZATION: 'Community organisation',
     DIAGNOSTIC_CENTRE: 'Diagnostic centre', DIAGNOSTIC_CENTER: 'Diagnostic centre',
     COMMUNITY_HEALTH_CENTER: 'Community health centre', NGO: 'Community organisation',
+    ELDERLY_DISABILITY: 'Elderly and disability support',
+    NUTRITION_SUPPORT: 'Nutrition support', WOMENS_HEALTH: "Women's health",
+    HEALTH_CAMP: 'Health camp', GENERAL_MOBILE: 'General mobile camp',
   },
-  campStatuses: { PLANNED: 'Upcoming', COMPLETED: 'Completed' },
+  campStatuses: { PLANNED: 'Upcoming', COMPLETED: 'Completed', CANCELLED: 'Cancelled', INACTIVE: 'Inactive' },
+  issueStatuses: {
+    OPEN: 'Open', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved',
+    APPROVED: 'Approved', FLAGGED: 'Flagged', DUPLICATE: 'Duplicate',
+  },
 }
 
 export function labelFor(group, value) {
   if (value === null || value === undefined || value === '') return '—'
-  return labels[group]?.[value] ?? String(value)
+  const knownLabel = labels[group]?.[value]
+  if (knownLabel) return knownLabel
+  const fallback = String(value).replaceAll('_', ' ').toLowerCase()
+  return fallback.charAt(0).toUpperCase() + fallback.slice(1)
 }
 
 export const barrierLabel = (value) => labelFor('barriers', value)
@@ -45,3 +60,4 @@ export const confidenceLabel = (value) => labelFor('confidence', value)
 export const bandLabel = (value) => labelFor('bands', value)
 export const resourceCategoryLabel = (value) => labelFor('resourceCategories', value)
 export const campStatusLabel = (value) => labelFor('campStatuses', value)
+export const issueStatusLabel = (value) => labelFor('issueStatuses', value)

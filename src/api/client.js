@@ -147,20 +147,9 @@ export async function getV2Summary({ includeDemo = false } = {}) {
   return apiRequest(`/api/v2/analytics/summary${query}`, { skipAuth: true })
 }
 
-export async function getV2Localities({ includeDemo = false } = {}) {
-  const query = queryString({ includeDemo })
-  const response = await apiRequest(`/api/v2/analytics/localities${query}`, { skipAuth: true })
-  return unwrapCollection(response)
-}
-
 export async function getV2LocalityDetail(name, { includeDemo = false } = {}) {
   const query = queryString({ includeDemo })
   return apiRequest(`/api/v2/analytics/localities/${encodeURIComponent(name)}${query}`, { skipAuth: true })
-}
-
-export async function getV2LocalityTrend(name, { weeks = 12, includeDemo = false } = {}) {
-  const query = queryString({ weeks, includeDemo })
-  return apiRequest(`/api/v2/analytics/localities/${encodeURIComponent(name)}/trend${query}`, { skipAuth: true })
 }
 
 export async function getV2Compare(localities, { includeDemo = false } = {}) {

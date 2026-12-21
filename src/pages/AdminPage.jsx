@@ -8,6 +8,7 @@ import { validatePasswordChange } from '../features/operationsModel.js'
 import { useToast } from '../ui/useToast.js'
 import { strings } from '../strings.js'
 import { DemoChip } from '../ui/DemoChip.jsx'
+import { resourceCategoryLabel } from '../lib/labels.js'
 
 const adminTabs = [
   { id: 'surveys', label: 'Surveys & Moderation', icon: ClipboardList, endpoint: '/api/admin/surveys' },
@@ -153,7 +154,7 @@ function ResourcesTab({ records, onAction }) {
   }
   return <>
     <div className="admin-panel-toolbar"><p>{records.length} resources</p><button className="button button-primary" type="button" onClick={() => setEditing(null)}><Plus size={15} /> Add resource</button></div>
-    {records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Resource</th><th>Category</th><th>Locality</th><th>Verification</th><th>Actions</th></tr></thead><tbody>{records.map((resource) => <tr key={resource.id}><td><strong>{resource.name}</strong><small>{resource.address || resource.contactInfo || '—'}</small></td><td>{resource.category?.replaceAll('_', ' ') || '—'}</td><td>{resource.locality || '—'}</td><td><span className={`verification-badge ${resource.verified ? 'verified' : 'unverified'}`}>{resource.verified ? 'Verified' : 'Unverified'}</span></td><td><div className="admin-row-actions"><button className="admin-mini-button" type="button" onClick={() => setEditing(resource)}>Edit</button><button className="admin-mini-button" type="button" onClick={() => toggleVerified(resource)}>{resource.verified ? 'Unverify' : 'Verify'}</button><button className="admin-mini-button danger-action" type="button" onClick={() => deleteResource(resource)}>Delete</button></div></td></tr>)}</tbody></table></div> : <TableEmpty>No resources are available.</TableEmpty>}
+    {records.length ? <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Resource</th><th>Category</th><th>Locality</th><th>Verification</th><th>Actions</th></tr></thead><tbody>{records.map((resource) => <tr key={resource.id}><td><strong>{resource.name}</strong><small>{resource.address || resource.contactInfo || '—'}</small></td><td>{resourceCategoryLabel(resource.category)}</td><td>{resource.locality || '—'}</td><td><span className={`verification-badge ${resource.verified ? 'verified' : 'unverified'}`}>{resource.verified ? 'Verified' : 'Unverified'}</span></td><td><div className="admin-row-actions"><button className="admin-mini-button" type="button" onClick={() => setEditing(resource)}>Edit</button><button className="admin-mini-button" type="button" onClick={() => toggleVerified(resource)}>{resource.verified ? 'Unverify' : 'Verify'}</button><button className="admin-mini-button danger-action" type="button" onClick={() => deleteResource(resource)}>Delete</button></div></td></tr>)}</tbody></table></div> : <TableEmpty>No resources are available.</TableEmpty>}
     {editing !== undefined && <ResourceModal resource={editing} onClose={() => setEditing(undefined)} onAction={onAction} />}
   </>
 }

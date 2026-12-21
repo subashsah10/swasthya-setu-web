@@ -41,4 +41,8 @@ describe('impact model', () => {
   ])('labels status %s', (status, message) => {
     expect(impactStatusMessage(status)).toBe(message)
   })
+
+  it('uses sentence case for unrecognized impact statuses', () => {
+    expect(impactStatusMessage('NEW_STATUS')).toBe('New status')
+  })
 })

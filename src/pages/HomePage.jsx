@@ -7,6 +7,7 @@ import { buildConstellationPoints, buildPresentTour, homeKpis } from '../feature
 import { barrierLabel, impactStatusLabel } from '../lib/labels.js'
 import { needColor } from '../lib/colors.js'
 import { DemoChip } from '../ui/DemoChip.jsx'
+import { TrendBadge } from '../ui/TrendBadge.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
 import { strings } from '../strings.js'
 
@@ -120,7 +121,7 @@ export default function HomePage() {
       </div>
     </section>
 
-    {priority && <section className="section-block page-shell home-focus-section"><article className="home-focus-card"><div><span className="eyebrow">{strings.home.todaysFocus}</span><h2>{priority.name}</h2><p>{topBarriers.length ? topBarriers.map(([barrier]) => barrierLabel(barrier)).join(' · ') : strings.home.noBarrierReports}</p><span className="home-trend-badge">{Number.isFinite(priorityTrend?.change4w) ? `${priorityTrend.change4w > 0 ? strings.home.up : priorityTrend.change4w < 0 ? strings.home.down : ''} ${Math.abs(priorityTrend.change4w * 100).toFixed(1)} ${strings.home.pointsInFourWeeks}` : strings.home.noTrendData}</span></div><Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(priority.name)}&demo=${includeDemo ? '1' : '0'}`}>{strings.home.openOnMap}<ArrowRight size={16}/></Link></article></section>}
+    {priority && <section className="section-block page-shell home-focus-section"><article className="home-focus-card"><div><span className="eyebrow">{strings.home.todaysFocus}</span><h2>{priority.name}</h2><p>{topBarriers.length ? topBarriers.map(([barrier]) => barrierLabel(barrier)).join(' · ') : strings.home.noBarrierReports}</p><TrendBadge change={priorityTrend?.change4w}/></div><Link className="button button-secondary" to={`/map?locality=${encodeURIComponent(priority.name)}&demo=${includeDemo ? '1' : '0'}`}>{strings.home.openOnMap}<ArrowRight size={16}/></Link></article></section>}
 
     <section className="section-block page-shell">
       <div className="section-heading"><span className="eyebrow">{strings.home.howEyebrow}</span><h2>{strings.home.howTitle}</h2><p>{strings.home.howDescription}</p></div>
