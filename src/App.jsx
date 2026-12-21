@@ -11,7 +11,6 @@ const ComparePage = lazy(() => import('./pages/ComparePage.jsx'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
 const HomePage = lazy(() => import('./pages/HomePage.jsx'))
 const MapPage = lazy(() => import('./features/explore/ExplorePage.jsx'))
-const MapPageClassic = lazy(() => import('./pages/MapPageClassic.jsx'))
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage.jsx'))
 const SurveyPage = lazy(() => import('./pages/SurveyPage.jsx'))
 const ImpactPage = lazy(() => import('./pages/ImpactPage.jsx'))
@@ -25,7 +24,6 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
             <Route path="map" element={<MapPage />} />
-            <Route path="map-classic" element={<MapPageClassic />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="compare" element={<ComparePage />} />
             <Route path="resources" element={<ResourcesPage />} />

@@ -5,6 +5,6 @@ import { BandBadge } from '../ui/BandBadge.jsx'
 describe('BandBadge', () => {
   it('shows band text alongside its visual style', () => {
     render(<BandBadge band="MODERATE" />)
-    expect(screen.getByText('MODERATE')).toBeInTheDocument()
+    expect(screen.getByText('Moderate')).toBeInTheDocument()
   })
 })

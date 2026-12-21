@@ -26,6 +26,8 @@
 .impact-measurement-track::before { content: ''; position: absolute; inset: 0; border: 1px solid var(--border); border-radius: inherit; }
 .impact-measurement-dot { position: absolute; top: 50%; width: 16px; height: 16px; border: 3px solid var(--surface); border-radius: 50%; background: var(--brand-700); box-shadow: 0 0 0 1px var(--brand-700); transform: translate(-50%, -50%); }
 .impact-measurement-dot.after { background: var(--high-text); box-shadow: 0 0 0 1px var(--high-text); }
+.impact-measurement-track.stacked .impact-measurement-dot { top: -17px; transform: translateX(-50%); }
+.impact-measurement-track.stacked .impact-measurement-dot.after { top: 15px; }
 .impact-measurement-arrow { position: absolute; top: 50%; height: 2px; background: var(--text-muted); transform: translateY(-50%); }
 .impact-measurement-arrow::after { content: ''; position: absolute; right: -1px; top: -3px; width: 6px; height: 6px; border-top: 2px solid var(--text-muted); border-right: 2px solid var(--text-muted); transform: rotate(45deg); }
 .impact-delta { margin: 0; color: var(--text); font-weight: 800; white-space: nowrap; }

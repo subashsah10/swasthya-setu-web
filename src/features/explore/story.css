@@ -19,9 +19,7 @@
 .story-section h3 { margin: 0 0 8px; color: var(--text); font-size: 12px; }
 .story-trend { display: grid; gap: 4px; }
 .story-trend svg { width: 100%; min-height: 70px; overflow: visible; }
-.story-change { width: fit-content; min-height: 28px; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--surface-muted); color: var(--text); padding: 4px 8px; font-size: 10px; font-weight: 800; }
-.story-change.is-up { background: color-mix(in srgb, var(--critical) 12%, var(--surface)); color: var(--critical-text); }
-.story-change.is-down { background: color-mix(in srgb, var(--low) 15%, var(--surface)); color: var(--low-text); }
+.story-change { width: fit-content; min-height: 28px; padding: 4px 8px; font-size: 10px; }
 .story-trend-dates { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 9px; }
 .story-bars { display: grid; gap: 8px; }
 .story-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; color: var(--text); font-size: 10px; text-transform: capitalize; }

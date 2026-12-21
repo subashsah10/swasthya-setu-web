@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUp, Clipboard, Printer, Scale, X } from 'lucide-react'
+import { Clipboard, Printer, X } from 'lucide-react'
 import { BandBadge } from '../../ui/BandBadge.jsx'
 import { DemoChip } from '../../ui/DemoChip.jsx'
+import { TrendBadge } from '../../ui/TrendBadge.jsx'
 import { barrierLabel, campStatusLabel, campTypeLabel, supportPreferenceLabel } from '../../lib/labels.js'
 import { haversineKm } from '../../lib/geo.js'
 import { minutes, percent, percentRange } from '../../lib/format.js'
@@ -36,7 +37,7 @@ function ConfidenceBar({ need }) {
 
 function TrendChart({ series, selectedDate, change4w, latestDate }) {
   const points = series.filter((point) => point.responseCount >= 5 && Number.isFinite(point.smoothedRate))
-  if (!points.length) return <p className="story-empty-note">{strings.explore.noTrendHistory}</p>
+  if (!points.length) return <div className="story-trend"><TrendBadge change={null} className="story-change"/><p className="story-empty-note">{strings.explore.noTrendHistory}</p></div>
   const width = 320
   const height = 92
   const inset = 9
@@ -51,12 +52,8 @@ function TrendChart({ series, selectedDate, change4w, latestDate }) {
   const cursorIndex = points.findIndex((point) => point.date === selectedDate)
   const cursor = cursorIndex >= 0 ? points[cursorIndex] : null
   const change = trendChangeAt(series, selectedDate, latestDate, change4w)
-  const badge = change === null ? strings.explore.noChangeData
-    : change > 0 ? `${strings.explore.up} ${Math.abs(change * 100).toFixed(1)} ${strings.explore.pointsInFourWeeks}`
-      : change < 0 ? `${strings.explore.down} ${Math.abs(change * 100).toFixed(1)} ${strings.explore.pointsInFourWeeks}`
-        : strings.explore.noChangeInFourWeeks
   return <div className="story-trend">
-    <span className={`story-change${change > 0 ? ' is-up' : change < 0 ? ' is-down' : ''}`}>{change > 0 ? <ArrowUp size={14}/> : change < 0 ? <ArrowDown size={14}/> : <Scale size={14}/>}<span>{badge}</span></span>
+    <TrendBadge change={change} className="story-change"/>
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={strings.explore.trendChartLabel}>
       {area && <polygon points={area} fill="var(--brand-500)" fillOpacity=".14"/>}
       <path d={path} fill="none" stroke="var(--brand-600)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>

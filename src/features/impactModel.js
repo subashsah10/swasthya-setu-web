@@ -1,4 +1,5 @@
 import { changePoints } from '../lib/format.js'
+import { impactStatusLabel } from '../lib/labels.js'
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value)
 
@@ -28,10 +29,7 @@ export function impactDelta(beforeRate, afterRate) {
 }
 
 export function impactStatusMessage(status) {
-  if (status === 'PENDING_FOLLOW_UP') return 'Follow-up measurement pending'
-  if (status === 'INSUFFICIENT_SNAPSHOTS') return 'Not enough data yet'
-  if (status === 'MEASURED') return 'Measured'
-  return status ? String(status).replaceAll('_', ' ') : 'Status unavailable'
+  return status ? impactStatusLabel(status) : 'Status unavailable'
 }
 
 export function impactRatePosition(rate) {

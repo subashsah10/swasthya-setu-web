@@ -28,8 +28,13 @@ function dateLabel(value) {
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)
 }
 
-function interpolate(template, value) {
-  return template.replace('{points}', value.toFixed(0))
+function impactDeltaText(delta) {
+  if (delta === null) return strings.impact.changeUnavailable
+  const magnitude = Math.abs(delta)
+  if (Math.round(magnitude * 10) === 0) return strings.impact.noClearChange
+  const points = magnitude < 1 ? (Math.round(magnitude * 10) / 10).toFixed(1) : Math.round(magnitude).toFixed(0)
+  const template = delta < 0 ? strings.impact.downBy : strings.impact.upBy
+  return template.replace('{points}', points)
 }
 
 export function ImpactTimelineItem({ item }) {
@@ -37,6 +42,8 @@ export function ImpactTimelineItem({ item }) {
   const before = impactRatePosition(item.beforeRate)
   const after = impactRatePosition(item.afterRate)
   const status = item.impactStatus
+  const hasMeasuredRates = status === 'MEASURED' && before !== null && after !== null
+  const stackedMarkers = hasMeasuredRates && Math.abs(delta) <= 3
   const caution = item.caution || strings.impact.defaultCaution
   return <article className="impact-card">
     <div className="impact-card-header">
@@ -49,16 +56,16 @@ export function ImpactTimelineItem({ item }) {
       </div></div>
       <span className="impact-status">{impactStatusMessage(status)}</span>
     </div>
-    {before !== null && after !== null ? <div className="impact-measurement" aria-label={`${strings.impact.before}: ${percent(item.beforeRate)}; ${strings.impact.after}: ${percent(item.afterRate)}`}>
+    {hasMeasuredRates ? <div className="impact-measurement">
       <div>
         <div className="impact-measurement-labels"><span>{strings.impact.before} · {dateLabel(item.beforeSnapshotDate)} · {percent(item.beforeRate)}</span><span>{strings.impact.after} · {dateLabel(item.afterSnapshotDate)} · {percent(item.afterRate)}</span></div>
-        <div className="impact-measurement-track" aria-hidden="true">
+        <div className={`impact-measurement-track${stackedMarkers ? ' stacked' : ''}`} role="img" aria-label={`${strings.impact.before}: ${percent(item.beforeRate)}; ${strings.impact.after}: ${percent(item.afterRate)}`}>
           <i className="impact-measurement-arrow" style={{ left: `${Math.min(before, after)}%`, width: `${Math.abs(after - before)}%` }}/>
           <i className="impact-measurement-dot" style={{ left: `${before}%` }}/>
           <i className="impact-measurement-dot after" style={{ left: `${after}%` }}/>
         </div>
       </div>
-      <p className="impact-delta">{delta < 0 ? <ArrowDown size={16} aria-hidden="true"/> : delta > 0 ? <ArrowUp size={16} aria-hidden="true"/> : null} {delta === null ? strings.impact.changeUnavailable : delta < 0 ? interpolate(strings.impact.downBy, Math.abs(delta)) : delta > 0 ? interpolate(strings.impact.upBy, delta) : strings.impact.noChange}</p>
+      <p className="impact-delta">{Math.round(Math.abs(delta) * 10) === 0 ? null : delta < 0 ? <ArrowDown size={16} aria-hidden="true"/> : <ArrowUp size={16} aria-hidden="true"/>} {impactDeltaText(delta)}</p>
     </div> : <p className="impact-followup">{status === 'PENDING_FOLLOW_UP' ? strings.impact.pending : status === 'INSUFFICIENT_SNAPSHOTS' ? strings.impact.insufficient : impactStatusMessage(status)}</p>}
     <p className="impact-caution">{caution}</p>
   </article>

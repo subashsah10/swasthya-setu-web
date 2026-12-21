@@ -7,6 +7,7 @@ import { useAuth } from '../context/useAuth.js'
 import { useAllTrends, useLocalities } from '../hooks/useData.js'
 import { calculateOperationalAlerts, filterInbox } from '../features/operationsModel.js'
 import { percent } from '../lib/format.js'
+import { issueStatusLabel } from '../lib/labels.js'
 import { DemoChip } from '../ui/DemoChip.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
 import { Skeleton } from '../ui/Skeleton.jsx'
@@ -42,7 +43,7 @@ function InboxRow({ record, onUpdate, onFlag }) {
     setBusy(false)
   }
   return <article className="operations-inbox-card">
-    <div className="operations-inbox-head"><div><strong>{record.submissionRef || `#${record.id}`}</strong><span>{record.locality || strings.operations.localityUnavailable} · {formatDate(record.createdAt || record.timestamp)}</span></div><span className="operations-status">{status.replaceAll('_', ' ')}</span></div>
+    <div className="operations-inbox-head"><div><strong>{record.submissionRef || `#${record.id}`}</strong><span>{record.locality || strings.operations.localityUnavailable} · {formatDate(record.createdAt || record.timestamp)}</span></div><span className="operations-status">{issueStatusLabel(status)}</span></div>
     {record.feedback && <p className="operations-feedback">{record.feedback}</p>}
     <div className="operations-row-actions">
       <label>{strings.operations.status}<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="RESOLVED">Resolved</option></select></label>

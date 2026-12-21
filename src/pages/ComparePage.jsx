@@ -6,13 +6,14 @@ import {
   Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import { useDemo } from '../context/DemoContext.js'
-import { useLocalities } from '../hooks/useData.js'
+import { useAllTrends, useLocalities } from '../hooks/useData.js'
 import { useWakingUp } from '../hooks/useWakingUp.js'
 import { minutes, percent } from '../lib/format.js'
 import { barrierLabel, confidenceLabel } from '../lib/labels.js'
 import { strings } from '../strings.js'
 import { DemoChip } from '../ui/DemoChip.jsx'
 import { BandBadge } from '../ui/BandBadge.jsx'
+import { TrendBadge } from '../ui/TrendBadge.jsx'
 import { ErrorState } from '../ui/ErrorState.jsx'
 import { Skeleton } from '../ui/Skeleton.jsx'
 import { WakingUpMessage } from '../ui/WakingUpMessage.jsx'
@@ -101,12 +102,16 @@ export default function ComparePage() {
   const location = useLocation()
   const { includeDemo } = useDemo()
   const query = useLocalities(includeDemo)
+  const trendsQuery = useAllTrends(12, includeDemo)
   const showWakingUp = useWakingUp(query.isPending)
   const showToast = useToast()
   const [candidate, setCandidate] = useState('')
   const localities = query.data || []
   const selectedNames = readCompareSelection(params, localities)
   const selected = selectedNames.map((name) => localities.find((item) => item.name === name)).filter(Boolean)
+  const trendChanges = new Map((trendsQuery.data?.localities || [])
+    .filter((item) => typeof item.locality === 'string')
+    .map((item) => [item.locality.toLowerCase(), item.change4w]))
   const available = localities.filter((item) => !selectedNames.includes(item.name))
   const radarData = buildBarrierRadarData(selected)
   const { rates, minutes: minuteRows } = comparisonRows(selected)
@@ -141,7 +146,7 @@ export default function ComparePage() {
       {query.isError && query.data && <div className="compare-inline-error" role="alert">{query.error?.message || strings.compare.loadError}<button type="button" onClick={() => query.refetch()}>{strings.retry}</button></div>}
       <section className="compare-picker-card" aria-labelledby="compare-picker-title">
         <div className="compare-picker-title"><GitCompareArrows size={20}/><div><h2 id="compare-picker-title">{strings.compare.pickerTitle}</h2><p>{strings.compare.selectedCount.replace('{count}', String(selected.length))}</p></div></div>
-        <div className="compare-selected-chips" aria-label={strings.compare.selected}>{selected.map((item) => <span className="compare-locality-chip" key={item.name}><strong>{item.name}</strong><span>{item.need?.status === 'OK' ? `${finite(item.need.count) ? `${item.need.count} ${strings.compare.responseCount}` : strings.compare.responseCountUnavailable} · ${confidenceLabel(item.need.confidence)}` : strings.compare.needsResponses}</span><BandBadge band={item.need?.status === 'OK' ? item.need.band : 'NO_DATA'}/><button type="button" aria-label={`${strings.compare.remove} ${item.name}`} onClick={() => updateSelection(selectedNames.filter((name) => name !== item.name))}><X size={14}/></button></span>)}</div>
+        <div className="compare-selected-chips" aria-label={strings.compare.selected}>{selected.map((item) => <span className="compare-locality-chip" key={item.name}><strong>{item.name}</strong><span>{item.need?.status === 'OK' ? `${finite(item.need.count) ? `${item.need.count} ${strings.compare.responseCount}` : strings.compare.responseCountUnavailable} · ${confidenceLabel(item.need.confidence)}` : strings.compare.needsResponses}</span><BandBadge band={item.need?.status === 'OK' ? item.need.band : 'NO_DATA'}/><TrendBadge change={trendChanges.get(item.name.toLowerCase())}/><button type="button" aria-label={`${strings.compare.remove} ${item.name}`} onClick={() => updateSelection(selectedNames.filter((name) => name !== item.name))}><X size={14}/></button></span>)}</div>
         <form className="compare-add-form" onSubmit={addCandidate}>
           <label htmlFor="compare-locality-select">{strings.compare.addLocality}</label><select id="compare-locality-select" value={candidate} onChange={(event) => setCandidate(event.target.value)} disabled={!available.length || selected.length >= 3}><option value="">{strings.compare.addLocality}</option>{available.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select><button type="submit" disabled={!candidate || selected.length >= 3}>{strings.compare.add}<ArrowRight size={15}/></button>
         </form>
