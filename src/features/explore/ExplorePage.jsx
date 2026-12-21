@@ -108,6 +108,14 @@ function MapTiles() {
   return <TileLayer {...tiles} detectRetina />
 }
 
+export function LegendHelp() {
+  const [isOpen, setIsOpen] = useState(false)
+  return <>
+    <button type="button" className="explore-legend-help" aria-expanded={isOpen} aria-controls="explore-legend-help-text" onClick={() => setIsOpen((value) => !value)}>{strings.explore.howToRead}</button>
+    {isOpen && <p className="explore-legend-explanation" id="explore-legend-help-text">{strings.explore.howToReadTooltip}</p>}
+  </>
+}
+
 const resourceIcons = {
   HOSPITAL: Hospital,
   CLINIC: Stethoscope,
@@ -510,7 +518,7 @@ export default function ExplorePage() {
       <div className="explore-legend-control" ref={legendRef}>
         <button type="button" className="explore-legend-toggle" aria-expanded={legendOpen} aria-controls="explore-map-legend" onClick={() => setLegendOpen((value) => !value)}><CircleIcon size={15}/>{strings.explore.legend}</button>
         {legendOpen && <div className="explore-map-legend" id="explore-map-legend" role="group" aria-label={strings.explore.legend}>
-          <span className="explore-current-legend">{layer === 'barrier' ? barrierLabel(activeBarrier) : layer === 'travel' ? strings.explore.typicalTravel : layer === 'awareness' ? strings.explore.layerAwareness : strings.explore.layerNeed}</span><span><i className="legend-gradient"/>{layer === 'travel' ? `0–${maxTravel} ${strings.explore.minutes}` : strings.explore.rateScale}</span><span><i className="legend-dashed"/>{strings.explore.lowConfidence}</span><span><i className="legend-no-data"/>{strings.explore.insufficientLegend}</span><span><i className="legend-size" aria-hidden="true"/>{strings.explore.responseRing}</span><span className="explore-legend-help" title={strings.explore.markerMapDescription}>{strings.explore.howToRead}</span>
+          <span className="explore-current-legend">{layer === 'barrier' ? barrierLabel(activeBarrier) : layer === 'travel' ? strings.explore.typicalTravel : layer === 'awareness' ? strings.explore.layerAwareness : strings.explore.layerNeed}</span><span><i className="legend-gradient"/>{layer === 'travel' ? `0–${maxTravel} ${strings.explore.minutes}` : strings.explore.rateScale}</span><span><i className="legend-dashed"/>{strings.explore.lowConfidence}</span><span><i className="legend-no-data"/>{strings.explore.insufficientLegend}</span><span><i className="legend-size" aria-hidden="true"/>{strings.explore.responseRing}</span><LegendHelp/>
         </div>}
       </div>
       <Timeline ref={timelineRef} dates={weekDates} selectedDate={selectedWeek} latestDate={latestDate} query={trendQuery} isPlaying={isPlaying} onPlayPause={togglePlayback} speed={playbackSpeed} onSpeedChange={(value) => setPlaybackSpeed(value)} onSelectDate={selectWeek} onLive={showLiveWeek} onRetry={() => trendQuery.refetch()}/>

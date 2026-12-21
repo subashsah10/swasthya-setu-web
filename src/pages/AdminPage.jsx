@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, ClipboardList, FileClock, MapPinned, Plus, Settings2, ShieldAlert, Users, X } from 'lucide-react'
 import { apiRequest, unwrapCollection } from '../api/client.js'
 import { useAuth } from '../context/useAuth.js'
@@ -15,7 +15,7 @@ const adminTabs = [
   { id: 'resources', label: 'Resources CRUD', icon: Activity, endpoint: '/api/resources' },
   { id: 'localities', label: 'Localities', icon: MapPinned, endpoint: '/api/admin/localities' },
   { id: 'users', label: 'Users & Roles', icon: Users, endpoint: '/api/admin/users' },
-  { id: 'config', label: 'CHGS Config & Demo Mode', icon: Settings2, endpoint: '/api/admin/chgs-config' },
+  { id: 'config', label: 'Legacy scoring (old)', icon: Settings2, endpoint: '/api/admin/chgs-config' },
   { id: 'audit', label: 'Audit Logs', icon: FileClock, endpoint: '/api/admin/audit-logs' },
   { id: 'tools', label: 'System tools', icon: Settings2, endpoint: null },
 ]
@@ -248,6 +248,7 @@ function ConfigTab({ config, onAction }) {
   }
   return <div className="config-admin-grid">
     <form className="config-editor" onSubmit={save}>
+      <p>{strings.admin.legacyScoringNote}</p>
       <div className="config-editor-heading"><div><h2>CHGS weights</h2><p>Set six whole-number weights. The backend requires a total of exactly 100%.</p></div><span className={`weight-total ${total === 100 ? 'is-valid' : 'is-invalid'}`}>{total}%</span></div>
       <div className="config-weight-grid">{weights.map(([key, label]) => <label key={key}>{label} weight<input type="number" min="0" max="100" step="1" name={key} value={form[key] ?? ''} onChange={update} required /><span>%</span></label>)}</div>
       <label className="threshold-field">Low-confidence response threshold<input type="number" min="1" step="1" name="minResponseThreshold" value={form.minResponseThreshold ?? ''} onChange={update} required /><small>Localities below this number of responses are marked low confidence.</small></label>
@@ -308,7 +309,34 @@ export default function AdminPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const tabRefs = useRef(new Map())
   const isAdmin = user?.role === 'ADMIN'
+
+  function activateTab(id) {
+    setNotice('')
+    setError('')
+    if (activeTab === id) {
+      setLoading(id !== 'tools')
+      setRefreshKey((key) => key + 1)
+    } else {
+      setLoading(id !== 'tools')
+      setActiveTab(id)
+    }
+  }
+
+  function handleTabKeyDown(event) {
+    const currentIndex = adminTabs.findIndex((tab) => tab.id === activeTab)
+    let nextIndex = currentIndex
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % adminTabs.length
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + adminTabs.length) % adminTabs.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = adminTabs.length - 1
+    else return
+    event.preventDefault()
+    const nextId = adminTabs[nextIndex].id
+    tabRefs.current.get(nextId)?.focus()
+    activateTab(nextId)
+  }
 
   useEffect(() => {
     if (!isAdmin) return undefined
@@ -350,9 +378,9 @@ export default function AdminPage() {
   return <section className="page-shell page-section admin-page">
     <header className="page-heading admin-page-heading"><span className="eyebrow">Protected workspace · Administrator</span><h1>Admin Command Center</h1><p>Moderate submissions, manage services and users, configure CHGS, and review system activity.</p></header>
     <div className="admin-account-banner"><span className="admin-user-avatar">{(user.organizationName || 'A').slice(0, 1).toUpperCase()}</span><span><strong>{user.organizationName}</strong><small>{user.email} · ADMIN</small></span><span className="verified-tag admin-session-tag">Admin session</span></div>
-      <div className="admin-tabs" role="tablist" aria-label="Administrator sections">{adminTabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" role="tab" aria-selected={activeTab === id} className={activeTab === id ? 'is-active' : ''} onClick={() => { setNotice(''); setError(''); if (activeTab === id) { setLoading(id !== 'tools'); setRefreshKey((key) => key + 1) } else { setLoading(id !== 'tools'); setActiveTab(id) } }}><Icon size={16} />{label}</button>)}</div>
+      <div className="admin-tabs" role="tablist" aria-label="Administrator sections" onKeyDown={handleTabKeyDown}>{adminTabs.map(({ id, label, icon: Icon }) => <button key={id} id={`admin-tab-${id}`} ref={(element) => { if (element) tabRefs.current.set(id, element); else tabRefs.current.delete(id) }} type="button" role="tab" aria-controls="admin-tab-panel" aria-selected={activeTab === id} tabIndex={activeTab === id ? 0 : -1} className={activeTab === id ? 'is-active' : ''} onClick={() => activateTab(id)}><Icon size={16} />{label}</button>)}</div>
     <AdminFeedback error={error} notice={notice} />
-    <section className="admin-tab-panel" role="tabpanel" aria-label={adminTabs.find((tab) => tab.id === activeTab)?.label}>
+    <section id="admin-tab-panel" className="admin-tab-panel" role="tabpanel" aria-labelledby={`admin-tab-${activeTab}`} tabIndex={0}>
       {loading ? <div className="loading-panel" role="status">Loading protected administrator data…</div> : <>
         {activeTab === 'surveys' && <SurveysTab records={records} onAction={performAction} />}
         {activeTab === 'resources' && <ResourcesTab records={records} onAction={performAction} />}

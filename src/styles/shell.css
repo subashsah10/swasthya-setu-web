@@ -22,7 +22,7 @@
 .trend-badge.is-rising { background: color-mix(in srgb, var(--critical) 12%, var(--surface)); color: var(--critical-text); }
 .trend-badge.is-falling { background: color-mix(in srgb, var(--low) 15%, var(--surface)); color: var(--low-text); }
 .trend-badge.is-neutral { background: var(--surface-muted); color: var(--text-muted); }
-.top-login { min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); padding: 8px 12px; font-weight: 700; }
+.top-login { display: none; min-height: 44px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); padding: 8px 12px; font-weight: 700; }
 .icon-button { min-width: 44px; min-height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-muted); }
 .icon-button:hover { background: var(--surface-muted); }
 .workspace-main { height: calc(100dvh - 64px); overflow: auto; }
@@ -53,7 +53,7 @@
   .mobile-tabs { position: fixed; z-index: var(--z-bottom); inset: auto 0 0; height: 64px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--border); background: var(--surface); }
   .mobile-tabs a, .mobile-tabs button { min-width: 44px; min-height: 44px; display: grid; place-items: center; align-content: center; gap: 2px; border: 0; background: transparent; color: var(--text-muted); font-size: 10px; }
   .mobile-tabs a[aria-current='page'] { color: var(--brand-600); }
-  .top-login { display: none; }
+  .top-login { display: inline-flex; }
   .demo-switch span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

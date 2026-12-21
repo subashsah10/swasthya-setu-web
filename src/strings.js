@@ -372,6 +372,9 @@ export const strings = {
     printBrief: 'Print brief', prepared: 'Prepared', needRate: 'Reported unmet need', notEnoughResponses: 'Not enough responses yet',
     responses: 'Responses', confidence: 'Confidence', briefCaution: 'These estimates summarize community reports; they are not clinical assessments.',
   },
+  admin: {
+    legacyScoringNote: 'This legacy scoring configuration is retained for administrator reference; public pages no longer use it.',
+  },
   adminTools: {
     tab: 'System tools', title: 'System tools', description: 'Run demo maintenance, refresh snapshots and manage your administrator password.',
     demoTitle: 'Reset demo data', demoDescription: 'Recreate clearly labelled demo surveys and camp outcomes.', reset: 'Reset demo data',
