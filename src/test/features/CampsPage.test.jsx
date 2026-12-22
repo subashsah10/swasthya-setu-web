@@ -38,10 +38,16 @@ describe('CampsPage tabs and access', () => {
   })
 
   it('shows date-aware statuses and friendly type labels, even with sparse fields', () => {
+    const future = new Date()
+    future.setDate(future.getDate() + 3)
+    const upcomingDate = future.toISOString().slice(0, 10)
+    const past = new Date()
+    past.setDate(past.getDate() - 3)
+    const pastDate = past.toISOString().slice(0, 10)
     mocks.localities = []
     mocks.camps = [
-      { id: 1, title: '[Demo] Past health camp', category: 'HEALTH_CAMP', status: 'PLANNED', campDate: '2026-12-19', demoData: true },
-      { id: 2, title: '[Demo] Upcoming camp', campType: 'GENERAL_MOBILE', status: 'PLANNED', campDate: '2026-12-21', demoData: true },
+      { id: 1, title: '[Demo] Past health camp', category: 'HEALTH_CAMP', status: 'PLANNED', campDate: pastDate, demoData: true },
+      { id: 2, title: '[Demo] Upcoming camp', campType: 'GENERAL_MOBILE', status: 'PLANNED', campDate: upcomingDate, demoData: true },
       { id: 3, title: '[Demo] Completed camp', status: 'COMPLETED', campDate: '2026-12-15', demoData: true },
     ]
     renderCamps(null)

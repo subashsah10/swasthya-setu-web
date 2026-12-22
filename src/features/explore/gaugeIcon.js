@@ -8,7 +8,7 @@ export function buildGaugeIcon(locality, selected = false, metric = getLocalityM
   const need = locality.need || {}
   const sufficient = metric.available
   const rate = sufficient ? Math.max(0, Math.min(1, metric.fraction)) : null
-  const size = fixedSize ? 68 : Math.max(40, Math.min(68, 36 + Math.sqrt(Math.max(0, need.count || 0)) * 2.3))
+  const size = fixedSize ? 60 : Math.max(36, Math.min(60, 32 + Math.sqrt(Math.max(0, need.count || 0)) * 2))
   const stroke = 4
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius

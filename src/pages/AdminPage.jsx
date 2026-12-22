@@ -39,7 +39,8 @@ function AdminFeedback({ error, notice }) {
 }
 
 function SurveyRow({ survey, onAction, onDelete }) {
-  const [reviewStatus, setReviewStatus] = useState(survey.reviewStatus || 'APPROVED')
+  const savedReviewStatus = String(survey.reviewStatus || '').trim().toUpperCase()
+  const [reviewStatus, setReviewStatus] = useState(savedReviewStatus || 'APPROVED')
   const [status, setStatus] = useState((survey.status || 'OPEN').toUpperCase())
   const [busy, setBusy] = useState('')
   const [deleting, setDeleting] = useState(false)
@@ -70,13 +71,15 @@ function SurveyRow({ survey, onAction, onDelete }) {
     setDeleting(false)
   }
 
+  const reviewIsSaved = Boolean(savedReviewStatus) && reviewStatus === savedReviewStatus
+
   return (
     <tr>
       <td><strong>{survey.submissionRef || `#${survey.id}`}</strong><small>{survey.createdAt || survey.timestamp || '—'}</small></td>
       <td>{survey.locality || '—'}</td>
       <td>{survey.problem || '—'}<small>Support: {survey.supportNeeded || '—'}</small></td>
       <td><span className="admin-status-chip">{survey.severity || '—'}</span></td>
-      <td><div className="admin-inline-action"><select value={reviewStatus} onChange={(event) => setReviewStatus(event.target.value)} aria-label={`Review status for survey ${survey.id}`}><option value="APPROVED">Approved</option><option value="FLAGGED">Flagged</option><option value="DUPLICATE">Duplicate</option></select><button type="button" className="admin-mini-button" disabled={busy !== '' || reviewStatus === survey.reviewStatus} onClick={saveReview}>{busy === 'review' ? 'Saving…' : 'Save'}</button></div></td>
+      <td><div className="admin-inline-action"><select value={reviewStatus} onChange={(event) => setReviewStatus(event.target.value)} aria-label={`Review status for survey ${survey.id}`}><option value="APPROVED">Approved</option><option value="FLAGGED">Flagged</option><option value="DUPLICATE">Duplicate</option></select><button type="button" className="admin-mini-button" disabled={busy !== '' || reviewIsSaved} onClick={saveReview}>{busy === 'review' ? 'Saving…' : 'Save'}</button>{reviewIsSaved && busy !== 'review' && <span className="admin-save-state" role="status" aria-label="Review status saved" title="Review status is already saved">Saved</span>}</div></td>
       <td><div className="admin-inline-action"><select value={status} onChange={(event) => setStatus(event.target.value)} aria-label={`Resolution status for survey ${survey.id}`}><option value="OPEN">Open</option><option value="IN_PROGRESS">In Progress</option><option value="RESOLVED">Resolved</option></select><button type="button" className="admin-mini-button" disabled={busy !== '' || status === (survey.status || 'OPEN').toUpperCase()} onClick={saveStatus}>{busy === 'status' ? 'Saving…' : 'Save'}</button></div></td>
       <td>{survey.feedback && <details className="survey-feedback"><summary>View feedback</summary><p>{survey.feedback}</p></details>}</td>
       <td><button type="button" className="admin-mini-button danger-action" aria-label={`Delete survey ${survey.submissionRef || survey.id}`} disabled={deleting || busy !== ''} onClick={deleteSurvey}>{deleting ? 'Deleting…' : 'Delete'}</button></td>
