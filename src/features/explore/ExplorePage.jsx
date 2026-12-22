@@ -170,13 +170,13 @@ function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, on
     const ring = element?.querySelector('.gauge-value')
     const text = element?.querySelector('text')
     if (!element || !gauge || !ring || !text) return
-    const size = Math.max(40, Math.min(68, 36 + Math.sqrt(Math.max(0, locality.need?.count || 0)) * 2.3))
-    const circumference = 2 * Math.PI * 32
+    const size = Math.max(36, Math.min(60, 32 + Math.sqrt(Math.max(0, locality.need?.count || 0)) * 2))
+    const circumference = 2 * Math.PI * 28
     const available = metric.available
     gauge.classList.toggle('is-selected', selected)
     gauge.classList.toggle('is-no-data', !available)
     gauge.classList.toggle('is-critical', locality.need?.band === 'CRITICAL' && available)
-    gauge.style.transform = `scale(${(size / 68) * (selected ? 1.16 : 1)})`
+    gauge.style.transform = `scale(${(size / 60) * (selected ? 1.12 : 1)})`
     ring.classList.toggle('is-low-confidence', Boolean(metric.lowConfidence))
     ring.setAttribute('stroke', available ? metric.color : '#8a98a3')
     ring.setAttribute('stroke-dasharray', available ? `${(circumference * Math.max(0, Math.min(1, metric.fraction))).toFixed(2)} ${circumference.toFixed(2)}` : `0 ${circumference.toFixed(2)}`)
@@ -189,7 +189,7 @@ function AnimatedGaugeMarker({ locality, selected, metric, opacity, onSelect, on
     {visualOffset && <Polyline positions={[truePosition, visualPosition]} pathOptions={{ color: '#586c75', weight: 1, opacity: 0.72, interactive: false, dashArray: '2 3' }}/>}
     <Marker ref={markerRef} position={visualPosition} icon={icon} opacity={opacity} keyboard title={locality.name} eventHandlers={{ click: onSelect, mouseover: () => onHover(locality.name), mouseout: () => onHover('') }}>
       <Popup><strong>{locality.name}</strong><br/>{metric.available ? `${formatMetricValue(metric)} ${metric.label}` : strings.explore.insufficientLegend}<br/>{locality.need?.count ?? 0} {strings.explore.responsesWord}</Popup>
-      {showLabel && <Tooltip permanent direction="bottom" offset={[0, 70]} className="locality-marker-label">{locality.name}</Tooltip>}
+      {showLabel && <Tooltip permanent direction="bottom" offset={[0, 62]} className="locality-marker-label">{locality.name}</Tooltip>}
     </Marker>
   </>
 }
@@ -497,7 +497,7 @@ export default function ExplorePage() {
           const temporalLocality = temporalByName.get(locality.name) || locality
           const metric = metricForMap(temporalLocality)
           const match = filteredNames.has(locality.name)
-          return <LeafletCircle key={`catchment-${locality.name}`} center={[locality.latitude, locality.longitude]} radius={(locality.catchmentRadiusKm ?? 3) * 1000} pathOptions={{ color: metric.color, fillColor: metric.color, fillOpacity: match ? 0.12 : 0.025, opacity: match ? 0.8 : 0.2, weight: 1.5, dashArray: '5 6' }}><Tooltip>{strings.explore.approximateCatchment}</Tooltip></LeafletCircle>
+          return <LeafletCircle key={`catchment-${locality.name}`} center={[locality.latitude, locality.longitude]} radius={(locality.catchmentRadiusKm ?? 2.5) * 1000} pathOptions={{ color: metric.color, fillColor: metric.color, fillOpacity: match ? 0.12 : 0.025, opacity: match ? 0.8 : 0.2, weight: 1.25, dashArray: '4 6' }}><Tooltip>{strings.explore.approximateCatchment}</Tooltip></LeafletCircle>
         })}
         {overlays.has('facilities') && mappedResources.map((resource) => <Marker key={`resource-${resource.id || resource.name}`} position={[resource.latitude, resource.longitude]} icon={resourcePin(resource)} title={`${resource.name}, ${resourceCategoryLabel(resource.category)}`}><Popup><strong>{resource.name}</strong><br/>{resourceCategoryLabel(resource.category)}<br/>{resource.address || strings.explore.noAddress}{resource.operatingHours && <><br/>{strings.explore.operatingHours}: {resource.operatingHours}</>}{resource.contactInfo && <><br/>{strings.explore.contact}: {resource.contactInfo}</>}{resource.verified && <><br/>{strings.explore.verified}</>}</Popup></Marker>)}
         {overlays.has('camps') && mappableCamps.map((camp) => {

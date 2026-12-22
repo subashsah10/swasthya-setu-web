@@ -13,15 +13,17 @@ describe('Explore locality story helpers', () => {
     expect(confidenceIntervalPosition(null, 0.5)).toBeNull()
   })
 
-  it('uses the selected weekly point and hides rates below five responses', () => {
+  it('uses selected weekly points once the pilot minimum of one response is met', () => {
     const locality = { ...goodLocality, need: { ...goodLocality.need, status: 'INSUFFICIENT_DATA' } }
     const trend = { series: [
-      { date: '2026-12-01', smoothedRate: 0.51, ciLow: 0.4, ciHigh: 0.62, responseCount: 4 },
-      { date: '2026-12-08', smoothedRate: 0.44, ciLow: 0.32, ciHigh: 0.57, responseCount: 9 },
+      { date: '2026-12-01', smoothedRate: 0.51, ciLow: 0.4, ciHigh: 0.62, responseCount: 1 },
+      { date: '2026-12-08', smoothedRate: 0.44, ciLow: 0.32, ciHigh: 0.57, responseCount: 4 },
+      { date: '2026-12-15', smoothedRate: 0.38, ciLow: 0.27, ciHigh: 0.49, responseCount: 9 },
     ] }
-    expect(localityAtWeek(locality, trend, '2026-12-01').need).toMatchObject({ status: 'INSUFFICIENT_DATA', smoothedRate: null, count: 4 })
-    expect(localityAtWeek(locality, trend, '2026-12-08').need).toMatchObject({ status: 'OK', smoothedRate: 0.44, count: 9 })
-    expect(localityAtWeek(locality, trend, '2026-12-15').need.smoothedRate).toBeNull()
+    expect(localityAtWeek(locality, trend, '2026-12-01').need).toMatchObject({ status: 'OK', smoothedRate: 0.51, count: 1 })
+    expect(localityAtWeek(locality, trend, '2026-12-08').need).toMatchObject({ status: 'OK', smoothedRate: 0.44, count: 4 })
+    expect(localityAtWeek(locality, trend, '2026-12-15').need).toMatchObject({ status: 'OK', smoothedRate: 0.38, count: 9 })
+    expect(localityAtWeek(locality, trend, '2026-12-22').need.smoothedRate).toBeNull()
   })
 
   it('computes selected-week four-week changes and uses the API change for the latest week', () => {

@@ -79,7 +79,7 @@ describe('Admin tabs', () => {
     renderAdmin()
     const remove = await screen.findByRole('button', { name: 'Delete survey SS-41' })
     fireEvent.click(remove)
-    expect(await screen.findByRole('status')).toHaveTextContent('Survey SS-41 deleted.')
+    expect(await screen.findByText('Survey SS-41 deleted.')).toHaveAttribute('role', 'status')
     expect(mocks.apiRequest).toHaveBeenCalledWith('/api/admin/surveys/41', { method: 'DELETE' })
     expect(screen.queryByText('SS-41')).not.toBeInTheDocument()
     window.confirm.mockRestore()
@@ -98,5 +98,16 @@ describe('Admin tabs', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Delete failed')
     expect(screen.getByText('SS-42')).toBeInTheDocument()
     window.confirm.mockRestore()
+  })
+
+  it('shows a saved cue beside the disabled review Save button', async () => {
+    mocks.apiRequest.mockImplementation(async (path) => path === '/api/admin/surveys'
+      ? [{ id: 43, submissionRef: 'SS-43', reviewStatus: 'Approved', status: 'OPEN' }]
+      : [])
+    renderAdmin()
+
+    expect(await screen.findByRole('status', { name: 'Review status saved' })).toHaveTextContent('Saved')
+    const save = screen.getAllByRole('button', { name: 'Save', exact: true })[0]
+    expect(save).toBeDisabled()
   })
 })

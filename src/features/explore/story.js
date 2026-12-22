@@ -2,7 +2,8 @@ import { barrierLabel } from '../../lib/labels.js'
 import { percent, percentRange } from '../../lib/format.js'
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value)
-const enoughPoint = (point) => point && point.responseCount >= 5 && finite(point.smoothedRate)
+// Keep time-sliced map data aligned with the backend's pilot minimum of one response.
+const enoughPoint = (point) => point && point.responseCount >= 1 && finite(point.smoothedRate)
 
 export function pointForWeek(series, date) {
   if (!date || !Array.isArray(series)) return null
