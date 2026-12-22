@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confidenceIntervalPosition, localityAtWeek, trendChangeAt, whyThisRanking } from '../../features/explore/story.js'
+import { confidenceIntervalPosition, isHistoricalDate, localityAtWeek, trendChangeAt, whyThisRanking } from '../../features/explore/story.js'
 
 const goodLocality = {
   name: 'Harohalli',
@@ -7,6 +7,12 @@ const goodLocality = {
 }
 
 describe('Explore locality story helpers', () => {
+  it('uses live locality values at the latest date and slices only earlier dates', () => {
+    expect(isHistoricalDate('2026-12-08', '2026-12-15')).toBe(true)
+    expect(isHistoricalDate('2026-12-15', '2026-12-15')).toBe(false)
+    expect(isHistoricalDate('', '2026-12-15')).toBe(false)
+  })
+
   it('places a confidence interval within the 0 to 100 percent track', () => {
     expect(confidenceIntervalPosition(0.25, 0.6)).toEqual({ left: 25, width: 35 })
     expect(confidenceIntervalPosition(-0.2, 1.2)).toEqual({ left: 0, width: 100 })

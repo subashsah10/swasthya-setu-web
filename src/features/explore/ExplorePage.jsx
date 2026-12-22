@@ -14,7 +14,7 @@ import { percent, percentRange, relativeTime } from '../../lib/format.js'
 import { formatMetricValue, getLocalityMetric, unavailableMetric } from './metrics.js'
 import { filterLocalities } from './filters.js'
 import { readMapUrlState, updateMapUrlState } from './urlState.js'
-import { localityAtWeek } from './story.js'
+import { isHistoricalDate, localityAtWeek } from './story.js'
 import { buildPresentTour } from '../homeModel.js'
 import { copyShareableView } from '../shareableState.js'
 import { mapTileConfig } from './tiles.js'
@@ -301,14 +301,14 @@ export default function ExplorePage() {
   const latestDate = weekDates.at(-1) || ''
   const requestedWeek = params.get('week')
   const selectedWeek = weekDates.includes(requestedWeek) ? requestedWeek : latestDate
+  const isHistoricalWeek = isHistoricalDate(selectedWeek, latestDate)
   const selected = localities.find((item) => item.name.toLowerCase() === (localityParam(params) || '').toLowerCase()) || null
   const trendsByName = useMemo(() => new Map(trendEntries.map((item) => [item.locality.toLowerCase(), item])), [trendEntries])
   const selectedTrend = selected ? trendsByName.get(selected.name.toLowerCase()) || null : null
-  const storyLocality = selected && selectedWeek ? localityAtWeek(selected, selectedTrend, selectedWeek) : selected
-  const isHistoricalWeek = Boolean(selectedWeek && latestDate && selectedWeek !== latestDate)
+  const storyLocality = selected && isHistoricalWeek ? localityAtWeek(selected, selectedTrend, selectedWeek) : selected
   const compareLocalities = (params.get('compare') || '').split(',').filter(Boolean).slice(0, 3)
   const ordered = localities
-  const temporalLocalities = selectedWeek
+  const temporalLocalities = isHistoricalWeek
     ? ordered.map((item) => localityAtWeek(item, trendsByName.get(item.name.toLowerCase()), selectedWeek))
     : ordered
   const temporalByName = new Map(temporalLocalities.map((item) => [item.name.toLowerCase(), item]))

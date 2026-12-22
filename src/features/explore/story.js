@@ -5,6 +5,10 @@ const finite = (value) => typeof value === 'number' && Number.isFinite(value)
 // Keep time-sliced map data aligned with the backend's pilot minimum of one response.
 const enoughPoint = (point) => point && point.responseCount >= 1 && finite(point.smoothedRate)
 
+export function isHistoricalDate(selectedDate, latestDate) {
+  return Boolean(selectedDate && latestDate && selectedDate !== latestDate)
+}
+
 export function pointForWeek(series, date) {
   if (!date || !Array.isArray(series)) return null
   return series.find((point) => point.date === date) || null
